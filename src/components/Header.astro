@@ -4,9 +4,10 @@ const links = [
  {href:'/tools/#developer-tools',label:'Developer'},
  {href:'/tools/#data-tools',label:'Data & Text'},
  {href:'/tools/#web-tools',label:'Web Tools'},
- {href:'/tools/#business-tools',label:'Business'}
+ {href:'/tools/#business-tools',label:'Business'},
+ {href:'/blog/',label:'Blog'}
 ];
-const active = (href: string) => href === '/tools/' ? Astro.url.pathname.startsWith('/tools/') : false;
+const active = (href: string) => href === '/tools/' ? Astro.url.pathname.startsWith('/tools/') : href === '/blog/' ? Astro.url.pathname.startsWith('/blog/') : false;
 ---
 <header class="site-header">
  <div class="container nav">
