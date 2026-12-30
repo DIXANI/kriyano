@@ -1,0 +1,276 @@
+---
+import ToolLayout from '../../../layouts/ToolLayout.astro';
+---
+
+<ToolLayout
+  title="CSV to JSON Converter"
+  description="Parse CSV or TSV locally in your browser with delimiter auto-detection, quoted newline support, duplicate header handling, ragged row warnings and a 10-row preview."
+  category="Text & Data"
+>
+  <section class="kit-panel kit-controls-wide">
+    <div class="kit-fields">
+      <div class="kit-field">
+        <label for="c2j-delimiter">Delimiter</label>
+        <select id="c2j-delimiter">
+          <option value="auto" selected>Auto-detect</option>
+          <option value=",">Comma (,)</option>
+          <option value=";">Semicolon (;)</option>
+          <option value="&#9;">Tab (\t)</option>
+          <option value="|">Pipe (|)</option>
+        </select>
+      </div>
+      <div class="kit-field">
+        <label for="c2j-file">Open local file (.csv, .tsv, .txt)</label>
+        <input id="c2j-file" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" />
+      </div>
+    </div>
+    <div class="kit-options">
+      <label><input id="c2j-header" type="checkbox" checked /> First row is header</label>
+      <label><input id="c2j-infer" type="checkbox" /> Infer types (off by default to preserve leading zeros)</label>
+      <label><input id="c2j-pretty" type="checkbox" checked /> Pretty-print JSON (2 spaces)</label>
+    </div>
+    <p class="kit-help" id="c2j-infer-note">
+      <strong>Type inference is OFF:</strong> all values stay exact strings so codes like <code>00125</code> keep their leading zeros.
+    </p>
+  </section>
+
+  <section class="kit-workspace" style="margin-top:22px">
+    <div class="kit-panel" id="c2j-dropzone">
+      <h2>CSV input</h2>
+      <div class="kit-field">
+        <label for="c2j-input">Paste CSV/TSV or drag and drop a local file</label>
+        <textarea
+          id="c2j-input"
+          rows="16"
+          spellcheck="false"
+          placeholder={'code,item,note\n00125,"Widget, A","Quoted ""pro"" tier"'}
+        ></textarea>
+      </div>
+      <div class="kit-actions">
+        <button class="kit-btn primary" id="c2j-run" type="button">Convert to JSON</button>
+        <button class="kit-btn" id="c2j-example" type="button">Load example</button>
+        <button class="kit-btn" id="c2j-clear" type="button">Clear</button>
+      </div>
+      <p class="kit-status" id="c2j-status" role="status" aria-live="polite"></p>
+      <p class="kit-help" id="c2j-detected" aria-live="polite"></p>
+      <div class="kit-status kit-error" id="c2j-warnings" role="status" aria-live="polite"></div>
+    </div>
+
+    <div class="kit-panel kit-result">
+      <h2>JSON output</h2>
+      <div class="kit-stats">
+        <div><strong id="c2j-rows">0</strong><span>rows</span></div>
+        <div><strong id="c2j-cols">0</strong><span>columns</span></div>
+        <div><strong id="c2j-delim-stat">—</strong><span>delimiter</span></div>
+      </div>
+      <div class="kit-field">
+        <label for="c2j-output">Converted JSON</label>
+        <textarea id="c2j-output" rows="12" readonly spellcheck="false"></textarea>
+      </div>
+      <div class="kit-actions">
+        <button class="kit-btn" id="c2j-copy" type="button" disabled>Copy JSON</button>
+        <button class="kit-btn" id="c2j-download" type="button" disabled>Download .json</button>
+      </div>
+      <div class="kit-field" style="margin-top:20px">
+        <label>Preview (first 10 rows)</label>
+        <div class="query-table-wrap" id="c2j-preview">
+          <p class="kit-help" style="margin:0">Convert CSV to see a table preview of the first 10 rows.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="kit-guide">
+    <h2>How to convert CSV to JSON</h2>
+    <div class="kit-guide-grid">
+      <div>
+        <h3>1. Paste or open a CSV/TSV file</h3>
+        <p>Paste tabular text or drop a local <code>.csv</code>, <code>.tsv</code>, or <code>.txt</code> file. Leading UTF-8 BOM bytes are stripped automatically.</p>
+      </div>
+      <div>
+        <h3>2. Check delimiter and type rules</h3>
+        <p>Auto-detect handles comma, semicolon, tab and pipe. Leave <strong>Infer types</strong> off for IDs and ZIP codes, or turn it on to parse numbers, booleans and empty/<code>null</code> cells.</p>
+      </div>
+      <div>
+        <h3>3. Review warnings and export</h3>
+        <p>Duplicate headers are renamed with numeric suffixes and ragged rows are reported by row number. Copy the JSON or download <code>converted.json</code>.</p>
+      </div>
+    </div>
+  </section>
+</ToolLayout>
+
+<style>
+  .kit-drop-active {
+    outline: 2px dashed var(--color-lime);
+    outline-offset: 4px;
+  }
+</style>
+
+<script>
+  import { csvToJson, DELIMITER_LABELS } from '../../../utils/json-csv-tools.mjs';
+  import { copyText, downloadText } from '../../../utils/tool-browser';
+
+  const input = document.querySelector<HTMLTextAreaElement>('#c2j-input')!;
+  const output = document.querySelector<HTMLTextAreaElement>('#c2j-output')!;
+  const delimiterEl = document.querySelector<HTMLSelectElement>('#c2j-delimiter')!;
+  const headerEl = document.querySelector<HTMLInputElement>('#c2j-header')!;
+  const inferEl = document.querySelector<HTMLInputElement>('#c2j-infer')!;
+  const prettyEl = document.querySelector<HTMLInputElement>('#c2j-pretty')!;
+  const inferNote = document.querySelector<HTMLElement>('#c2j-infer-note')!;
+  const fileInput = document.querySelector<HTMLInputElement>('#c2j-file')!;
+  const dropzone = document.querySelector<HTMLElement>('#c2j-dropzone')!;
+  const status = document.querySelector<HTMLElement>('#c2j-status')!;
+  const detectedEl = document.querySelector<HTMLElement>('#c2j-detected')!;
+  const warningsEl = document.querySelector<HTMLElement>('#c2j-warnings')!;
+  const rowsEl = document.querySelector<HTMLElement>('#c2j-rows')!;
+  const colsEl = document.querySelector<HTMLElement>('#c2j-cols')!;
+  const delimStat = document.querySelector<HTMLElement>('#c2j-delim-stat')!;
+  const previewEl = document.querySelector<HTMLElement>('#c2j-preview')!;
+  const copyBtn = document.querySelector<HTMLButtonElement>('#c2j-copy')!;
+  const downloadBtn = document.querySelector<HTMLButtonElement>('#c2j-download')!;
+
+  function updateInferNote() {
+    inferNote.innerHTML = inferEl.checked
+      ? '<strong>Type inference is ON:</strong> numbers, <code>true</code>/<code>false</code>, and empty or <code>null</code> cells are converted to JSON types (leading zeros like <code>00125</code> become numbers).'
+      : '<strong>Type inference is OFF:</strong> all values stay exact strings so codes like <code>00125</code> keep their leading zeros.';
+  }
+
+  function renderPreview(headers: string[], rows: unknown[][]) {
+    if (rows.length === 0) {
+      previewEl.innerHTML = '<p class="kit-help" style="margin:0">No data rows to preview.</p>';
+      return;
+    }
+    const table = document.createElement('table');
+    table.className = 'query-table';
+    const thead = document.createElement('thead');
+    const headTr = document.createElement('tr');
+    for (const h of headers) {
+      const th = document.createElement('th');
+      th.textContent = h;
+      headTr.appendChild(th);
+    }
+    thead.appendChild(headTr);
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    for (const row of rows) {
+      const tr = document.createElement('tr');
+      for (let i = 0; i < headers.length; i++) {
+        const td = document.createElement('td');
+        const cell = row[i];
+        td.textContent = cell === null || cell === undefined ? '' : String(cell);
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+    previewEl.innerHTML = '';
+    previewEl.appendChild(table);
+  }
+
+  function resetResult() {
+    output.value = '';
+    copyBtn.disabled = true;
+    downloadBtn.disabled = true;
+    rowsEl.textContent = '0';
+    colsEl.textContent = '0';
+    delimStat.textContent = '—';
+    status.textContent = '';
+    status.classList.remove('kit-error');
+    detectedEl.textContent = '';
+    warningsEl.textContent = '';
+    previewEl.innerHTML = '<p class="kit-help" style="margin:0">Convert CSV to see a table preview of the first 10 rows.</p>';
+  }
+
+  function runConvert() {
+    resetResult();
+    if (!input.value.trim()) {
+      status.textContent = 'Paste CSV data or open a local file to convert.';
+      status.classList.add('kit-error');
+      return;
+    }
+
+    try {
+      const res = csvToJson(input.value, {
+        delimiter: delimiterEl.value as 'auto' | ',' | ';' | '\t' | '|',
+        firstRowHeader: headerEl.checked,
+        inferTypes: inferEl.checked,
+        pretty: prettyEl.checked,
+      });
+
+      output.value = res.json;
+      rowsEl.textContent = res.rowCount.toLocaleString();
+      colsEl.textContent = res.columnCount.toLocaleString();
+      const detectedLabel = DELIMITER_LABELS[res.detectedDelimiter as keyof typeof DELIMITER_LABELS] ?? res.detectedDelimiter;
+      const usedLabel = DELIMITER_LABELS[res.usedDelimiter as keyof typeof DELIMITER_LABELS] ?? res.usedDelimiter;
+      delimStat.textContent = usedLabel.split(' ')[0];
+      detectedEl.textContent = delimiterEl.value === 'auto'
+        ? `Detected delimiter: ${detectedLabel}${res.hadBom ? ' · UTF-8 BOM stripped' : ''}`
+        : `Using ${usedLabel} (auto-detected: ${detectedLabel})${res.hadBom ? ' · UTF-8 BOM stripped' : ''}`;
+
+      if (res.warnings.length > 0) {
+        warningsEl.textContent = res.warnings.join(' ');
+      }
+
+      renderPreview(res.headers, res.previewRows);
+      copyBtn.disabled = false;
+      downloadBtn.disabled = false;
+      status.textContent = 'Converted locally in your browser.';
+    } catch (err) {
+      status.textContent = err instanceof Error ? err.message : 'Unable to parse CSV.';
+      status.classList.add('kit-error');
+    }
+  }
+
+  async function loadLocalFile(file: File) {
+    input.value = await file.text();
+    runConvert();
+  }
+
+  document.querySelector('#c2j-run')!.addEventListener('click', runConvert);
+  [delimiterEl, headerEl, inferEl, prettyEl].forEach((el) =>
+    el.addEventListener('change', () => {
+      updateInferNote();
+      if (input.value.trim()) runConvert();
+    })
+  );
+  input.addEventListener('input', resetResult);
+
+  document.querySelector('#c2j-example')!.addEventListener('click', () => {
+    input.value = 'code,item,note\n00125,"Widget, A","Quoted ""pro"" tier"';
+    runConvert();
+  });
+
+  document.querySelector('#c2j-clear')!.addEventListener('click', () => {
+    input.value = '';
+    fileInput.value = '';
+    resetResult();
+    input.focus();
+  });
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files?.[0];
+    if (file) loadLocalFile(file);
+  });
+
+  dropzone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropzone.classList.add('kit-drop-active');
+  });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('kit-drop-active'));
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('kit-drop-active');
+    const file = e.dataTransfer?.files?.[0];
+    if (file) loadLocalFile(file);
+  });
+
+  copyBtn.addEventListener('click', () => copyText(output.value, status));
+  downloadBtn.addEventListener('click', () => {
+    if (!output.value) return;
+    downloadText(output.value, 'converted.json');
+    status.textContent = 'JSON download started.';
+  });
+
+  updateInferNote();
+</script>

@@ -1,0 +1,306 @@
+---
+import ToolLayout from '../../../layouts/ToolLayout.astro';
+---
+
+<ToolLayout
+  title="JSON Formatter & Validator"
+  description="Format, validate and inspect JSON with 2-space, 4-space or tab indentation, optional key sorting, exact error line/column reporting and a collapsible tree view."
+  category="Text & Data"
+>
+  <section class="kit-panel kit-controls-wide">
+    <div class="kit-fields">
+      <div class="kit-field">
+        <label for="jf-indent">Indentation</label>
+        <select id="jf-indent">
+          <option value="2" selected>2 spaces (default)</option>
+          <option value="4">4 spaces</option>
+          <option value="tab">Tab</option>
+        </select>
+      </div>
+      <div class="kit-field">
+        <label for="jf-file">Open local file (.json, .txt)</label>
+        <input id="jf-file" type="file" accept=".json,.txt,application/json,text/plain" />
+      </div>
+    </div>
+    <div class="kit-options">
+      <label><input id="jf-sort" type="checkbox" /> Sort keys A–Z at every level</label>
+    </div>
+  </section>
+
+  <section class="kit-workspace" style="margin-top:22px">
+    <div class="kit-panel" id="jf-dropzone">
+      <h2>JSON input</h2>
+      <div class="kit-field">
+        <label for="jf-input">Paste JSON or drag and drop a .json / .txt file</label>
+        <textarea
+          id="jf-input"
+          rows="17"
+          spellcheck="false"
+          placeholder={'{\n  "name": "KRIYANO",\n  "tools": ["formatter", "validator"]\n}'}
+        ></textarea>
+      </div>
+      <div class="kit-actions">
+        <button class="kit-btn primary" id="jf-run" type="button">Format &amp; Validate</button>
+        <button class="kit-btn" id="jf-example" type="button">Load example</button>
+        <button class="kit-btn" id="jf-clear" type="button">Clear</button>
+      </div>
+      <p class="kit-status" id="jf-status" role="status" aria-live="polite"></p>
+      <div class="yaml-result-state" id="jf-error-box" data-state="invalid" hidden role="alert">
+        <strong id="jf-error-loc">Invalid JSON</strong>
+        <span id="jf-error-cause"></span>
+      </div>
+    </div>
+
+    <div class="kit-panel kit-result">
+      <h2>Formatted JSON</h2>
+      <div class="kit-stats">
+        <div><strong id="jf-in-chars">0</strong><span>input chars</span></div>
+        <div><strong id="jf-out-chars">0</strong><span>output chars</span></div>
+        <div><strong id="jf-lines">0</strong><span>output lines</span></div>
+      </div>
+      <div class="kit-field">
+        <label for="jf-output">Formatted text</label>
+        <textarea id="jf-output" rows="12" readonly spellcheck="false"></textarea>
+      </div>
+      <div class="kit-actions">
+        <button class="kit-btn" id="jf-copy" type="button" disabled>Copy JSON</button>
+        <button class="kit-btn" id="jf-download" type="button" disabled>Download .json</button>
+      </div>
+      <div class="kit-field" style="margin-top:20px">
+        <label for="jf-tree">Collapsible tree view</label>
+        <div id="jf-tree" class="kit-tree" tabindex="0" aria-label="Parsed JSON tree view">
+          <p class="kit-help" style="margin:0">Format valid JSON to inspect its structure here.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="kit-guide">
+    <h2>How to format and validate JSON</h2>
+    <div class="kit-guide-grid">
+      <div>
+        <h3>1. Paste or open a file</h3>
+        <p>Paste raw JSON into the input box, or drag and drop a local <code>.json</code> or <code>.txt</code> file. Nothing is uploaded.</p>
+      </div>
+      <div>
+        <h3>2. Choose indentation and key order</h3>
+        <p>Pick 2 spaces, 4 spaces, or tabs. Turn on <strong>Sort keys A–Z</strong> if you want deterministic key ordering at every nested level.</p>
+      </div>
+      <div>
+        <h3>3. Inspect errors or copy output</h3>
+        <p>Invalid JSON reports the exact line, column and likely cause without modifying your input. Valid JSON updates both the formatted text and collapsible tree.</p>
+      </div>
+    </div>
+  </section>
+</ToolLayout>
+
+<style>
+  .kit-tree {
+    max-height: 320px;
+    overflow: auto;
+    padding: 12px 14px;
+    border: 1px solid #c6d1c5;
+    border-radius: 9px;
+    background: #fff;
+    color: #172b20;
+    font: 500 0.84rem/1.6 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .kit-tree :global(details) {
+    padding: 2px 0 2px 14px;
+    border: 0;
+  }
+  .kit-tree :global(summary) {
+    cursor: pointer;
+    font-weight: 600;
+    color: #172b20;
+  }
+  .kit-tree :global(.tree-leaf) {
+    padding: 2px 0 2px 14px;
+    overflow-wrap: anywhere;
+  }
+  .kit-tree :global(.tree-key) {
+    color: #1d4d2f;
+    font-weight: 650;
+  }
+  .kit-tree :global(.tree-type) {
+    color: #526153;
+    font-size: 0.78rem;
+  }
+  .kit-drop-active {
+    outline: 2px dashed var(--color-lime);
+    outline-offset: 4px;
+  }
+</style>
+
+<script>
+  import { formatJsonInput, LARGE_INPUT_THRESHOLD } from '../../../utils/json-csv-tools.mjs';
+  import { copyText, downloadText } from '../../../utils/tool-browser';
+
+  const input = document.querySelector<HTMLTextAreaElement>('#jf-input')!;
+  const output = document.querySelector<HTMLTextAreaElement>('#jf-output')!;
+  const indent = document.querySelector<HTMLSelectElement>('#jf-indent')!;
+  const sort = document.querySelector<HTMLInputElement>('#jf-sort')!;
+  const fileInput = document.querySelector<HTMLInputElement>('#jf-file')!;
+  const dropzone = document.querySelector<HTMLElement>('#jf-dropzone')!;
+  const status = document.querySelector<HTMLElement>('#jf-status')!;
+  const errorBox = document.querySelector<HTMLElement>('#jf-error-box')!;
+  const errorLoc = document.querySelector<HTMLElement>('#jf-error-loc')!;
+  const errorCause = document.querySelector<HTMLElement>('#jf-error-cause')!;
+  const inChars = document.querySelector<HTMLElement>('#jf-in-chars')!;
+  const outChars = document.querySelector<HTMLElement>('#jf-out-chars')!;
+  const linesEl = document.querySelector<HTMLElement>('#jf-lines')!;
+  const tree = document.querySelector<HTMLElement>('#jf-tree')!;
+  const copyBtn = document.querySelector<HTMLButtonElement>('#jf-copy')!;
+  const downloadBtn = document.querySelector<HTMLButtonElement>('#jf-download')!;
+
+  function renderTreeNode(key: string | null, value: unknown, depth = 0): HTMLElement {
+    if (value !== null && typeof value === 'object') {
+      const isArray = Array.isArray(value);
+      const entries = isArray ? value.map((v, i) => [String(i), v] as const) : Object.entries(value);
+      const details = document.createElement('details');
+      if (depth < 2) details.open = true;
+
+      const summary = document.createElement('summary');
+      if (key !== null) {
+        const keySpan = document.createElement('span');
+        keySpan.className = 'tree-key';
+        keySpan.textContent = `${key}: `;
+        summary.appendChild(keySpan);
+      }
+      const meta = document.createElement('span');
+      meta.className = 'tree-type';
+      meta.textContent = isArray ? `Array(${entries.length})` : `Object(${entries.length})`;
+      summary.appendChild(meta);
+      details.appendChild(summary);
+
+      for (const [childKey, childVal] of entries) {
+        details.appendChild(renderTreeNode(childKey, childVal, depth + 1));
+      }
+      return details;
+    }
+
+    const leaf = document.createElement('div');
+    leaf.className = 'tree-leaf';
+    if (key !== null) {
+      const keySpan = document.createElement('span');
+      keySpan.className = 'tree-key';
+      keySpan.textContent = `${key}: `;
+      leaf.appendChild(keySpan);
+    }
+    const valSpan = document.createElement('span');
+    valSpan.textContent = typeof value === 'string' ? JSON.stringify(value) : String(value);
+    leaf.appendChild(valSpan);
+    return leaf;
+  }
+
+  function resetOutput() {
+    output.value = '';
+    copyBtn.disabled = true;
+    downloadBtn.disabled = true;
+    inChars.textContent = String(input.value.length);
+    outChars.textContent = '0';
+    linesEl.textContent = '0';
+    status.textContent = '';
+    status.classList.remove('kit-error');
+    errorBox.hidden = true;
+    tree.innerHTML = '<p class="kit-help" style="margin:0">Format valid JSON to inspect its structure here.</p>';
+  }
+
+  function runFormatter() {
+    resetOutput();
+    if (!input.value.trim()) {
+      status.textContent = 'Paste JSON or open a local file to format.';
+      status.classList.add('kit-error');
+      return;
+    }
+
+    const isLarge = input.value.length > LARGE_INPUT_THRESHOLD;
+    try {
+      const res = formatJsonInput(input.value, {
+        indent: indent.value as '2' | '4' | 'tab',
+        sortKeys: sort.checked,
+      });
+
+      if (!res.valid) {
+        errorBox.hidden = false;
+        errorLoc.textContent = `Invalid JSON at line ${res.line}, column ${res.column}`;
+        errorCause.textContent = res.likelyCause;
+        status.textContent = `Validation failed at line ${res.line}, column ${res.column}.`;
+        status.classList.add('kit-error');
+        return;
+      }
+
+      output.value = res.formatted;
+      inChars.textContent = res.stats.inputChars.toLocaleString();
+      outChars.textContent = res.stats.outputChars.toLocaleString();
+      linesEl.textContent = res.stats.outputLines.toLocaleString();
+      copyBtn.disabled = false;
+      downloadBtn.disabled = false;
+
+      tree.innerHTML = '';
+      tree.appendChild(renderTreeNode(null, res.data, 0));
+
+      status.textContent = isLarge
+        ? 'Valid JSON formatted locally. Warning: large input (>5 MB) may feel slower in the tree view.'
+        : 'Valid JSON formatted locally in your browser.';
+    } catch (err) {
+      status.textContent = err instanceof Error ? err.message : 'Unable to process JSON.';
+      status.classList.add('kit-error');
+    }
+  }
+
+  async function loadLocalFile(file: File) {
+    const text = await file.text();
+    input.value = text;
+    if (text.length > LARGE_INPUT_THRESHOLD) {
+      status.textContent = `Loaded ${file.name} (${(text.length / (1024 * 1024)).toFixed(1)} MB). Large files over 5 MB may take a moment to format.`;
+    }
+    runFormatter();
+  }
+
+  document.querySelector('#jf-run')!.addEventListener('click', runFormatter);
+  indent.addEventListener('change', () => { if (input.value.trim()) runFormatter(); });
+  sort.addEventListener('change', () => { if (input.value.trim()) runFormatter(); });
+  input.addEventListener('input', () => {
+    resetOutput();
+    if (input.value.length > LARGE_INPUT_THRESHOLD) {
+      status.textContent = 'Warning: input is over 5 MB. Formatting runs locally and may take a moment.';
+    }
+  });
+
+  document.querySelector('#jf-example')!.addEventListener('click', () => {
+    input.value = '{"z_role":"admin","a_user":{"name":"Asha","active":true},"tags":["json","api"]}';
+    runFormatter();
+  });
+
+  document.querySelector('#jf-clear')!.addEventListener('click', () => {
+    input.value = '';
+    fileInput.value = '';
+    resetOutput();
+    input.focus();
+  });
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files?.[0];
+    if (file) loadLocalFile(file);
+  });
+
+  dropzone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropzone.classList.add('kit-drop-active');
+  });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('kit-drop-active'));
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('kit-drop-active');
+    const file = e.dataTransfer?.files?.[0];
+    if (file) loadLocalFile(file);
+  });
+
+  copyBtn.addEventListener('click', () => copyText(output.value, status));
+  downloadBtn.addEventListener('click', () => {
+    if (!output.value) return;
+    downloadText(output.value, 'formatted.json');
+    status.textContent = 'JSON download started.';
+  });
+</script>

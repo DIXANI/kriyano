@@ -1,0 +1,260 @@
+---
+import ToolLayout from '../../../layouts/ToolLayout.astro';
+---
+
+<ToolLayout
+  title="JSON to CSV Converter"
+  description="Convert JSON arrays, single objects or NDJSON into CSV locally in your browser with nested dot-notation flattening, formula-injection protection and Excel UTF-8 BOM download."
+  category="Text & Data"
+>
+  <section class="kit-panel kit-controls-wide">
+    <div class="kit-fields">
+      <div class="kit-field">
+        <label for="j2c-delimiter">Delimiter</label>
+        <select id="j2c-delimiter">
+          <option value="," selected>Comma (,)</option>
+          <option value=";">Semicolon (;)</option>
+          <option value="&#9;">Tab (\t)</option>
+          <option value="|">Pipe (|)</option>
+        </select>
+      </div>
+      <div class="kit-field">
+        <label for="j2c-file">Open local file (.json, .ndjson, .txt)</label>
+        <input id="j2c-file" type="file" accept=".json,.ndjson,.txt,application/json,text/plain" />
+      </div>
+    </div>
+    <div class="kit-options">
+      <label><input id="j2c-flatten" type="checkbox" checked /> Flatten nested objects (dot-notation)</label>
+      <label><input id="j2c-quote-all" type="checkbox" /> Quote all fields</label>
+      <label><input id="j2c-bom" type="checkbox" /> Excel UTF-8 BOM on download</label>
+      <label><input id="j2c-guard" type="checkbox" checked /> Spreadsheet formula-injection guard</label>
+    </div>
+    <p class="kit-help">
+      Formula guard (on by default) prefixes cells starting with <code>=</code>, <code>+</code>, <code>-</code>, or <code>@</code> with an apostrophe so spreadsheets treat them as plain text. Arrays and unflattened objects are written as JSON text in their cell.
+    </p>
+  </section>
+
+  <section class="kit-workspace" style="margin-top:22px">
+    <div class="kit-panel" id="j2c-dropzone">
+      <h2>JSON / NDJSON input</h2>
+      <div class="kit-field">
+        <label for="j2c-input">Paste JSON array, single object, or NDJSON (one object per line)</label>
+        <textarea
+          id="j2c-input"
+          rows="16"
+          spellcheck="false"
+          placeholder={'[{"id":1,"customer":{"city":"Pune"}},{"id":2,"customer":{"city":"Leeds"}}]'}
+        ></textarea>
+      </div>
+      <div class="kit-actions">
+        <button class="kit-btn primary" id="j2c-run" type="button">Convert to CSV</button>
+        <button class="kit-btn" id="j2c-example" type="button">Load example</button>
+        <button class="kit-btn" id="j2c-clear" type="button">Clear</button>
+      </div>
+      <p class="kit-status" id="j2c-status" role="status" aria-live="polite"></p>
+    </div>
+
+    <div class="kit-panel kit-result">
+      <h2>CSV output</h2>
+      <div class="kit-stats">
+        <div><strong id="j2c-rows">0</strong><span>rows</span></div>
+        <div><strong id="j2c-cols">0</strong><span>columns</span></div>
+        <div><strong id="j2c-format">—</strong><span>detected input</span></div>
+      </div>
+      <div class="kit-field">
+        <label for="j2c-output">Converted CSV</label>
+        <textarea id="j2c-output" rows="12" readonly spellcheck="false"></textarea>
+      </div>
+      <div class="kit-actions">
+        <button class="kit-btn" id="j2c-copy" type="button" disabled>Copy CSV</button>
+        <button class="kit-btn" id="j2c-download" type="button" disabled>Download .csv</button>
+      </div>
+      <div class="kit-field" style="margin-top:20px">
+        <label>Preview (first 10 rows)</label>
+        <div class="query-table-wrap" id="j2c-preview">
+          <p class="kit-help" style="margin:0">Convert JSON to see a table preview of the first 10 rows.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="kit-guide">
+    <h2>How to convert JSON to CSV</h2>
+    <div class="kit-guide-grid">
+      <div>
+        <h3>1. Paste JSON or NDJSON</h3>
+        <p>Supply an array of objects, a single JSON object, or newline-delimited JSON (NDJSON). Invalid syntax reports the exact position or NDJSON line number.</p>
+      </div>
+      <div>
+        <h3>2. Configure flattening and safety</h3>
+        <p>Keys are collected in first-seen order across all records. Nested objects flatten with dot notation unless turned off; arrays and unflattened objects serialize as JSON strings.</p>
+      </div>
+      <div>
+        <h3>3. Copy or download for Excel</h3>
+        <p>Choose your delimiter, toggle quote-all or Excel UTF-8 BOM, and download <code>converted.csv</code> directly from your browser.</p>
+      </div>
+    </div>
+  </section>
+</ToolLayout>
+
+<style>
+  .kit-drop-active {
+    outline: 2px dashed var(--color-lime);
+    outline-offset: 4px;
+  }
+</style>
+
+<script>
+  import { jsonToCsv } from '../../../utils/json-csv-tools.mjs';
+  import { copyText, downloadText } from '../../../utils/tool-browser';
+
+  const input = document.querySelector<HTMLTextAreaElement>('#j2c-input')!;
+  const output = document.querySelector<HTMLTextAreaElement>('#j2c-output')!;
+  const delimiterEl = document.querySelector<HTMLSelectElement>('#j2c-delimiter')!;
+  const flattenEl = document.querySelector<HTMLInputElement>('#j2c-flatten')!;
+  const quoteAllEl = document.querySelector<HTMLInputElement>('#j2c-quote-all')!;
+  const bomEl = document.querySelector<HTMLInputElement>('#j2c-bom')!;
+  const guardEl = document.querySelector<HTMLInputElement>('#j2c-guard')!;
+  const fileInput = document.querySelector<HTMLInputElement>('#j2c-file')!;
+  const dropzone = document.querySelector<HTMLElement>('#j2c-dropzone')!;
+  const status = document.querySelector<HTMLElement>('#j2c-status')!;
+  const rowsEl = document.querySelector<HTMLElement>('#j2c-rows')!;
+  const colsEl = document.querySelector<HTMLElement>('#j2c-cols')!;
+  const formatEl = document.querySelector<HTMLElement>('#j2c-format')!;
+  const previewEl = document.querySelector<HTMLElement>('#j2c-preview')!;
+  const copyBtn = document.querySelector<HTMLButtonElement>('#j2c-copy')!;
+  const downloadBtn = document.querySelector<HTMLButtonElement>('#j2c-download')!;
+
+  function renderPreview(headers: string[], rows: string[][]) {
+    if (rows.length === 0) {
+      previewEl.innerHTML = '<p class="kit-help" style="margin:0">No rows to preview.</p>';
+      return;
+    }
+    const table = document.createElement('table');
+    table.className = 'query-table';
+    const thead = document.createElement('thead');
+    const headTr = document.createElement('tr');
+    for (const h of headers) {
+      const th = document.createElement('th');
+      th.textContent = h;
+      headTr.appendChild(th);
+    }
+    thead.appendChild(headTr);
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    for (const row of rows) {
+      const tr = document.createElement('tr');
+      for (let i = 0; i < headers.length; i++) {
+        const td = document.createElement('td');
+        td.textContent = row[i] ?? '';
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+    previewEl.innerHTML = '';
+    previewEl.appendChild(table);
+  }
+
+  function resetResult() {
+    output.value = '';
+    copyBtn.disabled = true;
+    downloadBtn.disabled = true;
+    rowsEl.textContent = '0';
+    colsEl.textContent = '0';
+    formatEl.textContent = '—';
+    status.textContent = '';
+    status.classList.remove('kit-error');
+    previewEl.innerHTML = '<p class="kit-help" style="margin:0">Convert JSON to see a table preview of the first 10 rows.</p>';
+  }
+
+  function runConvert() {
+    resetResult();
+    if (!input.value.trim()) {
+      status.textContent = 'Paste JSON or NDJSON, or open a local file to convert.';
+      status.classList.add('kit-error');
+      return;
+    }
+
+    try {
+      const res = jsonToCsv(input.value, {
+        delimiter: delimiterEl.value as ',' | ';' | '\t' | '|',
+        flatten: flattenEl.checked,
+        quoteAll: quoteAllEl.checked,
+        formulaGuard: guardEl.checked,
+      });
+
+      output.value = res.csv;
+      rowsEl.textContent = res.rowCount.toLocaleString();
+      colsEl.textContent = res.columnCount.toLocaleString();
+      formatEl.textContent = res.detectedFormat.toUpperCase();
+      renderPreview(res.headers, res.previewRows);
+      copyBtn.disabled = false;
+      downloadBtn.disabled = false;
+      status.textContent = 'Converted locally in your browser.';
+    } catch (err) {
+      status.textContent = err instanceof Error ? err.message : 'Unable to convert JSON.';
+      status.classList.add('kit-error');
+    }
+  }
+
+  async function loadLocalFile(file: File) {
+    input.value = await file.text();
+    runConvert();
+  }
+
+  document.querySelector('#j2c-run')!.addEventListener('click', runConvert);
+  [delimiterEl, flattenEl, quoteAllEl, guardEl].forEach((el) =>
+    el.addEventListener('change', () => {
+      if (input.value.trim()) runConvert();
+    })
+  );
+  input.addEventListener('input', resetResult);
+
+  document.querySelector('#j2c-example')!.addEventListener('click', () => {
+    input.value = JSON.stringify(
+      [
+        { id: 1, customer: { city: 'Pune' }, formula: '=SUM(A1)' },
+        { id: 2, customer: { city: 'Leeds' }, tags: ['x', 'y'] },
+      ],
+      null,
+      2
+    );
+    runConvert();
+  });
+
+  document.querySelector('#j2c-clear')!.addEventListener('click', () => {
+    input.value = '';
+    fileInput.value = '';
+    resetResult();
+    input.focus();
+  });
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files?.[0];
+    if (file) loadLocalFile(file);
+  });
+
+  dropzone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropzone.classList.add('kit-drop-active');
+  });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('kit-drop-active'));
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('kit-drop-active');
+    const file = e.dataTransfer?.files?.[0];
+    if (file) loadLocalFile(file);
+  });
+
+  copyBtn.addEventListener('click', () => copyText(output.value, status));
+  downloadBtn.addEventListener('click', () => {
+    if (!output.value) return;
+    const payload = bomEl.checked ? `\uFEFF${output.value}` : output.value;
+    downloadText(payload, 'converted.csv');
+    status.textContent = bomEl.checked
+      ? 'CSV download started (with Excel UTF-8 BOM).'
+      : 'CSV download started.';
+  });
+</script>

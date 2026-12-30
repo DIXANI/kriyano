@@ -384,9 +384,9 @@ export const toolGuides: Record<string, ToolGuide> = {
       { question: 'Why does the tool reject my JavaScript object?', answer: 'JSON is stricter than JavaScript object syntax. Property names and strings require double quotes, and comments, undefined values and trailing commas are not part of standard JSON.' }
     ],
     related: [
+      { name: 'JSON Formatter & Validator', href: '/tools/json-formatter/', note: 'Pretty-print JSON, sort keys and inspect syntax errors.' },
       { name: 'JSON ↔ YAML Converter', href: '/tools/json-yaml-converter/', note: 'Convert JSON to and from YAML.' },
-      { name: 'YAML Validator', href: '/tools/yaml-validator/', note: 'Validate YAML configuration.' },
-      { name: 'XML Formatter', href: '/tools/xml-formatter/', note: 'Format another structured-data format.' }
+      { name: 'YAML Validator', href: '/tools/yaml-validator/', note: 'Validate YAML configuration.' }
     ]
   },
   '/tools/list-cleaner/': {
@@ -411,9 +411,105 @@ export const toolGuides: Record<string, ToolGuide> = {
       { question: 'Can I paste CSV data?', answer: 'A single CSV column can often be pasted as lines, but this is not a multi-column CSV parser. Commas inside a line are treated as part of that value.' }
     ],
     related: [
-      { name: 'Query String Parser', href: '/tools/query-string-parser/', note: 'Extract key-value parameters from URLs.' },
-      { name: 'JSON Minifier', href: '/tools/json-minifier/', note: 'Validate and compact structured JSON.' },
-      { name: 'URL Parser', href: '/tools/url-parser/', note: 'Break URLs into readable components.' }
+      { name: 'CSV to JSON Converter', href: '/tools/csv-to-json/', note: 'Parse multi-column CSV or TSV files into JSON.' },
+      { name: 'JSON to CSV Converter', href: '/tools/json-to-csv/', note: 'Export JSON records or NDJSON into spreadsheet-ready CSV.' },
+      { name: 'JSON Minifier', href: '/tools/json-minifier/', note: 'Validate and compact structured JSON.' }
+    ]
+  },
+  '/tools/json-formatter/': {
+    pathname: '/tools/json-formatter/',
+    purpose: 'Format raw or minified JSON into readable indented text, browse nested objects in a collapsible tree view, and pinpoint syntax errors with exact line and column numbers. Invalid JSON is never silently repaired—the tool reports the likely cause so you can fix the source accurately.',
+    useCases: [
+      'Pretty-print single-line API responses or log payloads for debugging.',
+      'Sort object keys A–Z at every level before comparing two JSON configs in a diff.',
+      'Locate trailing commas, single quotes, unquoted keys, comments, or missing brackets.',
+      'Inspect deeply nested arrays and objects in a collapsible tree view.'
+    ],
+    example: {
+      title: 'Example: format and sort keys A–Z',
+      input: '{"z_role":"admin","a_user":{"name":"Asha","active":true},"tags":["json","api"]}',
+      output: '{\n  "a_user": {\n    "active": true,\n    "name": "Asha"\n  },\n  "tags": [\n    "json",\n    "api"\n  ],\n  "z_role": "admin"\n}',
+      explanation: 'With 2-space indentation and Sort keys A–Z enabled, object keys are ordered alphabetically at both the root and nested levels while the array order stays intact.'
+    },
+    mistakes: [
+      'Leaving trailing commas after the last property in an object or item in an array.',
+      'Using JavaScript syntax such as single quotes, unquoted keys, or // comments inside JSON.',
+      'Assuming a formatter will auto-fix broken syntax; this validator reports errors without altering your data.'
+    ],
+    privacy: 'Your JSON is parsed, formatted, and inspected locally in your browser. Pasted text and dropped files never leave your device.',
+    faqs: [
+      { question: 'Does sorting keys change array order?', answer: 'No. Sort keys A–Z only reorders object property keys at each level. Array elements always stay in their original sequence.' },
+      { question: 'Why does the validator reject comments and trailing commas?', answer: 'Standard JSON (RFC 8259) does not allow comments or trailing commas. Reporting them lets you fix payloads before strict parsers reject them.' },
+      { question: 'What happens if I open a file larger than 5 MB?', answer: 'The tool warns you that the input exceeds 5 MB so you know formatting and rendering the tree view may take a moment, without crashing the page.' }
+    ],
+    related: [
+      { name: 'JSON Minifier', href: '/tools/json-minifier/', note: 'Strip whitespace to compact valid JSON.' },
+      { name: 'JSON ↔ YAML Converter', href: '/tools/json-yaml-converter/', note: 'Convert JSON data to and from YAML.' },
+      { name: 'CSV to JSON Converter', href: '/tools/csv-to-json/', note: 'Turn CSV or TSV tables into JSON.' }
+    ]
+  },
+  '/tools/csv-to-json/': {
+    pathname: '/tools/csv-to-json/',
+    purpose: 'Convert CSV or TSV data into structured JSON in your browser. The parser handles quoted fields, escaped double quotes, embedded commas and line breaks, CRLF/LF line endings, and UTF-8 BOMs, while reporting duplicate headers and ragged rows instead of dropping data silently.',
+    useCases: [
+      'Turn spreadsheet exports into JSON arrays of objects for APIs or web apps.',
+      'Parse semicolon-delimited European CSVs, tab-separated TSVs, or pipe-delimited logs.',
+      'Preserve leading zeros in product codes, ZIP codes, and IDs by keeping type inference off.',
+      'Spot uneven row lengths and duplicate column headers before importing data.'
+    ],
+    example: {
+      title: 'Example: quoted fields and leading zeros',
+      input: 'code,item,note\n00125,"Widget, A","Quoted ""pro"" tier"',
+      output: '[\n  {\n    "code": "00125",\n    "item": "Widget, A",\n    "note": "Quoted \\"pro\\" tier"\n  }\n]',
+      explanation: 'With First row is header on and Infer types off, 00125 stays a string, the comma inside "Widget, A" stays in one field, and "" becomes a literal quote.'
+    },
+    mistakes: [
+      'Turning on Infer types when your dataset contains leading-zero IDs like 00125 that must remain text.',
+      'Assuming duplicate column names are harmless; without renaming, later columns would overwrite earlier ones in JSON objects.',
+      'Ignoring ragged-row warnings when an unescaped quote or extra delimiter shifts columns in a specific row.'
+    ],
+    privacy: 'CSV and TSV parsing runs 100% locally in your browser. Files you drop or open are read in memory and never uploaded.',
+    faqs: [
+      { question: 'Why is Infer types off by default?', answer: 'Keeping values as exact strings prevents identifiers like 00125 or +44 phone numbers from losing leading zeros or formatting. Turn it on only when you want numbers, booleans, and empty/null values converted.' },
+      { question: 'How are duplicate header names handled?', answer: 'Duplicate headers are reported in a warning and made unique with numeric suffixes (such as name_2) so no column values are overwritten.' },
+      { question: 'What does a ragged row warning mean?', answer: 'It means one or more rows had fewer or more fields than the header row. The tool lists the exact row numbers so you can inspect the source data.' }
+    ],
+    related: [
+      { name: 'JSON to CSV Converter', href: '/tools/json-to-csv/', note: 'Convert JSON or NDJSON back into CSV.' },
+      { name: 'JSON Formatter & Validator', href: '/tools/json-formatter/', note: 'Inspect and format the resulting JSON.' },
+      { name: 'Spreadsheet List Cleaner', href: '/tools/list-cleaner/', note: 'Deduplicate or compare single-column lists.' }
+    ]
+  },
+  '/tools/json-to-csv/': {
+    pathname: '/tools/json-to-csv/',
+    purpose: 'Export JSON arrays of objects, single JSON objects, or NDJSON streams into clean CSV files. Keys are collected across all records in first-seen order, nested objects can be flattened with dot notation, and spreadsheet formula-injection protection is enabled by default.',
+    useCases: [
+      'Export API response arrays or NDJSON log lines into a spreadsheet-ready CSV.',
+      'Flatten nested objects such as customer.city into separate columns.',
+      'Download CSVs with a UTF-8 BOM so Excel opens accented characters and Unicode cleanly.',
+      'Protect spreadsheet users from cells starting with =, +, -, or @.'
+    ],
+    example: {
+      title: 'Example: flatten nested objects with formula guard',
+      input: '[{"id":1,"customer":{"city":"Pune"},"formula":"=SUM(A1)"},{"id":2,"customer":{"city":"Leeds"},"tags":["x","y"]}]',
+      output: 'id,customer.city,formula,tags\r\n1,Pune,\'=SUM(A1),\r\n2,Leeds,,"[""x"",""y""]"',
+      explanation: 'Keys appear in first-seen order, customer.city is flattened with dot notation, =SUM(A1) is prefixed with an apostrophe, and the tags array is written as JSON text.'
+    },
+    mistakes: [
+      'Expecting arrays to expand into extra rows; arrays and unflattened objects are serialized as JSON text inside their cell.',
+      'Disabling the formula-injection guard before opening untrusted data in Excel or Google Sheets.',
+      'Forgetting the Excel UTF-8 BOM option when downloading CSVs that contain non-ASCII characters for Windows Excel.'
+    ],
+    privacy: 'All JSON/NDJSON parsing and CSV generation happen locally in your browser. Nothing is transmitted or logged.',
+    faqs: [
+      { question: 'What happens to arrays and unflattened nested objects?', answer: 'They are written as JSON-encoded text inside the CSV cell so no structural data is lost.' },
+      { question: 'How does the spreadsheet formula-injection guard work?', answer: 'When enabled (default), any cell starting with =, +, -, or @ is prefixed with a single quote (\') so spreadsheet apps treat it as literal text instead of a formula.' },
+      { question: 'Can I paste NDJSON instead of a JSON array?', answer: 'Yes. Multi-line NDJSON (one JSON object per line) is auto-detected, and syntax errors report the exact NDJSON line number.' }
+    ],
+    related: [
+      { name: 'CSV to JSON Converter', href: '/tools/csv-to-json/', note: 'Convert CSV or TSV files back into JSON.' },
+      { name: 'JSON Formatter & Validator', href: '/tools/json-formatter/', note: 'Validate and inspect JSON before exporting.' },
+      { name: 'Spreadsheet List Cleaner', href: '/tools/list-cleaner/', note: 'Clean or compare single-column spreadsheet lists.' }
     ]
   }
 };
