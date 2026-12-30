@@ -200,6 +200,7 @@
 
     gap: 10px;
 
+    color: var(--color-text);
     font-size: 1.15rem;
     font-weight: 850;
     letter-spacing: 0.18em;
