@@ -1,4 +1,8 @@
 ---
+import PromptCard from "./PromptCard.astro";
+import Breadcrumbs from "./Breadcrumbs.astro";
+import { promptsByHrefs, type VisualPrompt } from "../data/promptDiscovery";
+
 interface PromptItem {
   title: string;
   description: string;
@@ -12,6 +16,16 @@ interface Props {
   accentTitle?: string;
   description: string;
   prompts: PromptItem[];
+  /**
+   * "list" (default) keeps the original numbered directory row. "visual"
+   * renders the same prompts as artwork cards and adds a breadcrumb trail.
+   *
+   * The visual treatment is opt-in so the tool, guide and remaining category
+   * pages keep their existing look, and only hubs that ask for it change.
+   */
+  variant?: "list" | "visual";
+  /** Label shown in the breadcrumb trail for a visual hub. */
+  crumbLabel?: string;
 }
 
 const {
@@ -20,14 +34,40 @@ const {
   accentTitle = "",
   description,
   prompts,
+  variant = "list",
+  crumbLabel,
 } = Astro.props;
 
 const availableCount = prompts.filter((prompt) => prompt.href !== "#").length;
+
+/*
+ * Resolve the hand-written prompt list against the shared discovery data so a
+ * visual hub renders the same artwork, category hue and card markup as the
+ * homepage and library. Records whose href is not in the library are dropped
+ * rather than invented, and the original list order is preserved.
+ */
+const visualPromptsForHub: VisualPrompt[] =
+  variant === "visual" ? promptsByHrefs(prompts.map((prompt) => prompt.href)) : [];
+
+const crumbs =
+  variant === "visual"
+    ? [
+        { label: "Home", href: "/" },
+        { label: "Prompts", href: "/prompts/" },
+        { label: crumbLabel ?? kicker, href: Astro.url.pathname },
+      ]
+    : [];
 ---
 
 <section class="category-hero">
   <div class="container">
-    <a class="back-link" href="/prompts/">← Prompt Library</a>
+    {
+      variant === "visual" ? (
+        <Breadcrumbs crumbs={crumbs} />
+      ) : (
+        <a class="back-link" href="/prompts/">← Prompt Library</a>
+      )
+    }
 
     <p class="section-kicker">{kicker}</p>
 
@@ -78,35 +118,49 @@ const availableCount = prompts.filter((prompt) => prompt.href !== "#").length;
       </p>
     </div>
 
-    <div class="prompt-list">
-      {
-        prompts.map((prompt, index) => (
-          <article class="prompt-row">
-            <div class="prompt-number">
-              {String(index + 1).padStart(2, "0")}
-            </div>
+    {
+      variant === "list" && (
+        <div class="prompt-list">
+          {prompts.map((prompt, index) => (
+            <article class="prompt-row">
+              <div class="prompt-number">
+                {String(index + 1).padStart(2, "0")}
+              </div>
 
-            <div class="prompt-content">
-              {prompt.category && (
-                <span class="prompt-category">{prompt.category}</span>
-              )}
+              <div class="prompt-content">
+                {prompt.category && (
+                  <span class="prompt-category">{prompt.category}</span>
+                )}
 
-              <h3>{prompt.title}</h3>
+                <h3>{prompt.title}</h3>
 
-              <p>{prompt.description}</p>
-            </div>
+                <p>{prompt.description}</p>
+              </div>
 
-            <div class="prompt-action">
-              {prompt.href !== "#" ? (
-                <a href={prompt.href}>View prompt ↗</a>
-              ) : (
-                <span>Coming soon</span>
-              )}
-            </div>
-          </article>
-        ))
-      }
-    </div>
+              <div class="prompt-action">
+                {prompt.href !== "#" ? (
+                  <a href={prompt.href}>View prompt ↗</a>
+                ) : (
+                  <span>Coming soon</span>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      )
+    }
+
+
+
+    {
+      variant === "visual" && (
+        <div class="hub-grid">
+          {visualPromptsForHub.map((prompt) => (
+            <PromptCard prompt={prompt} badge={prompt.category} />
+          ))}
+        </div>
+      )
+    }
   </div>
 </section>
 <slot />
@@ -232,6 +286,33 @@ const availableCount = prompts.filter((prompt) => prompt.href !== "#").length;
 
   .prompt-list {
     border-top: 1px solid var(--line);
+  }
+
+
+  /* Visual hub grid: the same PromptCard used on the homepage and library. */
+  .hub-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 22px;
+  }
+
+  @media (max-width: 1100px) {
+    .hub-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 760px) {
+    .hub-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .hub-grid {
+      grid-template-columns: 1fr;
+    }
   }
 
   .prompt-row {

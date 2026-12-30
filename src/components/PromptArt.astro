@@ -1,0 +1,146 @@
+---
+/**
+ * PromptArt - deterministic, CSS-generated artwork for a prompt.
+ *
+ * Each prompt gets a stable composition derived from its slug, so the same
+ * prompt always renders the same artwork with no network request, no build
+ * step and no external service. The result is a premium abstract "cover" that
+ * stands in until a real image is supplied via `src/data/promptDiscovery.ts`.
+ *
+ * When `image` is present the real photograph is rendered instead, and the
+ * generated layers are omitted entirely - so adding real assets later is a
+ * data change, not a code change.
+ */
+interface Props {
+  /** Deterministic variant 0-7; picks the composition. */
+  variant: number;
+  /** Hue in degrees for the accent gradient. */
+  hue: number;
+  /** Short label rendered as the artwork's editorial caption. */
+  label: string;
+  /** Optional real image path; when set, replaces the generated artwork. */
+  image?: string;
+  /** Alt text for the real image, or for the generated artwork. */
+  alt: string;
+  /** Aspect ratio of the frame, e.g. "4 / 3" or "16 / 9". */
+  ratio?: string;
+  /** Render size hint: cards are smaller than prompt-page heroes. */
+  size?: "card" | "hero";
+}
+
+const {
+  variant,
+  hue,
+  label,
+  image,
+  alt,
+  ratio = "4 / 3",
+  size = "card",
+} = Astro.props;
+
+// Eight compositions. Kept geometric and editorial rather than illustrative
+// so the grid reads as a designed library, not a set of placeholder images.
+const compositions = [
+  "arcs",
+  "columns",
+  "orbits",
+  "beams",
+  "frames",
+  "waves",
+  "prisms",
+  "stacks",
+];
+
+const composition = compositions[variant % compositions.length];
+
+// Restrained tonal range: the base stays dark and quiet, the accent supplies
+// the only strong colour. Tertiary hues are offset slightly for depth.
+const accentHue = hue;
+const secondaryHue = (hue + 26) % 360;
+const tertiaryHue = (hue + 334) % 360;
+---
+
+{
+  image ? (
+    <img
+      class={`prompt-art prompt-art--${size} prompt-art--photo`}
+      src={image}
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+      style={`aspect-ratio: ${ratio};`}
+    />
+  ) : (
+    <div
+      class={`prompt-art prompt-art--${size}`}
+      style={`--art-hue: ${accentHue}; --art-hue-2: ${secondaryHue}; --art-hue-3: ${tertiaryHue}; --art-ratio: ${ratio};`}
+      role="img"
+      aria-label={alt}
+      data-art={composition}
+    >
+      <span class="prompt-art__wash" aria-hidden="true"></span>
+      <span class="prompt-art__motif" aria-hidden="true">
+        {composition === "arcs" && (
+          <>
+            <span class="prompt-art__arc prompt-art__arc--a" />
+            <span class="prompt-art__arc prompt-art__arc--b" />
+            <span class="prompt-art__arc prompt-art__arc--c" />
+          </>
+        )}
+        {composition === "columns" && (
+          <>
+            <span class="prompt-art__column prompt-art__column--a" />
+            <span class="prompt-art__column prompt-art__column--b" />
+            <span class="prompt-art__column prompt-art__column--c" />
+            <span class="prompt-art__column prompt-art__column--d" />
+          </>
+        )}
+        {composition === "orbits" && (
+          <>
+            <span class="prompt-art__orbit prompt-art__orbit--a" />
+            <span class="prompt-art__orbit prompt-art__orbit--b" />
+            <span class="prompt-art__dot" />
+          </>
+        )}
+        {composition === "beams" && (
+          <>
+            <span class="prompt-art__beam prompt-art__beam--a" />
+            <span class="prompt-art__beam prompt-art__beam--b" />
+            <span class="prompt-art__beam prompt-art__beam--c" />
+          </>
+        )}
+        {composition === "frames" && (
+          <>
+            <span class="prompt-art__frame prompt-art__frame--outer" />
+            <span class="prompt-art__frame prompt-art__frame--inner" />
+            <span class="prompt-art__corner prompt-art__corner--tl" />
+            <span class="prompt-art__corner prompt-art__corner--br" />
+          </>
+        )}
+        {composition === "waves" && (
+          <>
+            <span class="prompt-art__wave prompt-art__wave--a" />
+            <span class="prompt-art__wave prompt-art__wave--b" />
+            <span class="prompt-art__wave prompt-art__wave--c" />
+          </>
+        )}
+        {composition === "prisms" && (
+          <>
+            <span class="prompt-art__prism prompt-art__prism--a" />
+            <span class="prompt-art__prism prompt-art__prism--b" />
+            <span class="prompt-art__prism prompt-art__prism--c" />
+          </>
+        )}
+        {composition === "stacks" && (
+          <>
+            <span class="prompt-art__slab prompt-art__slab--a" />
+            <span class="prompt-art__slab prompt-art__slab--b" />
+            <span class="prompt-art__slab prompt-art__slab--c" />
+          </>
+        )}
+      </span>
+      <span class="prompt-art__grain" aria-hidden="true"></span>
+      <span class="prompt-art__caption" aria-hidden="true">{label}</span>
+    </div>
+  )
+}

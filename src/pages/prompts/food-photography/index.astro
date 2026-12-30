@@ -1,6 +1,9 @@
 ---
 import BaseLayout from "../../../layouts/BaseLayout.astro";
-import PromptPage from "../../../components/PromptPage.astro";
+import PromptVisualPage from "../../../components/PromptVisualPage.astro";
+
+const pageDescription =
+  "Create realistic AI food photography prompts with precise composition, lighting, styling, texture, camera direction and negative constraints.";
 
 const masterPrompt = `Act as an experienced food photographer, food stylist and AI image prompt engineer.
 
@@ -201,37 +204,17 @@ const tips = [
 
 <BaseLayout
   title="Food Photography Prompt | KRIYANO"
-  description="Create realistic AI food photography prompts with precise composition, lighting, styling, texture, camera direction and negative constraints."
+  description={pageDescription}
+  themeColor="#101827"
+  accent="prompt"
 >
-  <PromptPage
-    category="IMAGE GENERATION"
+  <PromptVisualPage
+    href="/prompts/food-photography/"
+    category="Image Generation"
     title="Food Photography"
     accentTitle="Prompt."
-    description="Turn a dish description into a detailed food-photography prompt with controlled styling, realistic texture, lighting, camera direction and composition."
-    meta={[
-      "Free prompt",
-      "Image generation",
-      "Food photography",
-    ]}
-    bestFor={[
-      "Recipe content",
-      "Restaurant visuals",
-      "Food advertisements",
-      "Social media posts",
-      "Reel covers",
-      "Menu photography",
-    ]}
+    description={pageDescription}
     masterPrompt={masterPrompt}
-    introTitle="Make the food look real, not generated."
     introDescription="Describe the dish accurately first, then control the camera, lighting, styling and negative constraints. The goal is appetizing realism without changing the food itself."
-    steps={steps}
-    exampleTitle="From dish description to hero food shot."
-    example={example}
-    tipsTitle="Create more believable food images."
-    tips={tips}
-    sidebarTitle="Need a different image prompt?"
-    sidebarDescription="Use the KRIYANO Prompt Builder to create custom image-generation instructions around your exact subject, style, platform and composition."
-    warningTitle="Reference accuracy"
-    warningText="When recreating a specific recipe or real dish, check the generated result against the reference. AI models may change ingredients, portion size, layers, garnish or texture unless these details are clearly locked."
   />
 </BaseLayout>

@@ -1,0 +1,1182 @@
+﻿---
+import PromptArt from "../components/PromptArt.astro";
+import PromptCard from "../components/PromptCard.astro";
+import Breadcrumbs from "../components/Breadcrumbs.astro";
+import {
+  promptByHref,
+  promptDisplayFor,
+  relatedPromptsFor,
+  type PromptDisplay,
+} from "../data/promptDiscovery";
+
+/**
+ * PromptVisualPage - the result-first prompt detail layout.
+ *
+ * Order is deliberate: example image, then the prompt and the copy button,
+ * then the instructions. A visitor can see what the prompt produces before
+ * deciding to copy it, and never has to read a long introduction first.
+ *
+ * If this prompt has no real example image yet, the generated artwork is shown
+ * with an explicit note that it is a placeholder rather than the prompt's
+ * output. Nothing here presents generated artwork as a generated photograph.
+ *
+ * This component renders page content only. The BaseLayout wrapper - and
+ * therefore the title, canonical URL and social image - stays with the page,
+ * exactly as it did before this layout existed. The component emits its own
+ * HowTo structured data, which is valid anywhere in the document.
+ *
+ * Progressive enhancement: the prompt panel and the copy button are plain
+ * markup that work on their own. The script only adds variable substitution for
+ * "custom" prompts and the clipboard feedback, and it always copies the value
+ * currently shown in the panel.
+ */
+interface Props {
+  href: string;
+  /** Page title, e.g. "Food Photography". */
+  title: string;
+  /** Accent half of the h1, e.g. "Prompt." */
+  accentTitle?: string;
+  /** Meta description, shared with the page's layout. */
+  description: string;
+  category: string;
+  masterPrompt: string;
+  /** Existing page intro, reused as the short introduction under the image. */
+  introDescription?: string;
+}
+
+const {
+  href,
+  title,
+  accentTitle = "",
+  description,
+  category,
+  masterPrompt,
+  introDescription,
+} = Astro.props;
+
+const prompt = promptByHref(href);
+const display: PromptDisplay | undefined = promptDisplayFor(href);
+
+/*
+ * The layout is opt-in through the data layer. A route without a review entry
+ * is a build error rather than a silently half-styled page, which is what keeps
+ * the registry and the routes from drifting apart.
+ */
+if (!prompt || !display) {
+  throw new Error(
+    `PromptVisualPage: no promptDisplays entry or library record for ${href}`,
+  );
+}
+
+const inputs = display.kind === "custom" ? (display.inputs ?? []) : [];
+
+/*
+ * Frame ratio for the example.
+ *
+ * The ratio belongs with the example, not with the layout: a vertical food
+ * photograph framed 16/9 is cropped in half by `object-fit: cover`. The default
+ * is the 16/9 the layout used before this field existed, so a route without an
+ * entry keeps exactly the frame it already had.
+ */
+const exampleRatio = display.exampleRatio ?? "16 / 9";
+
+const example = display.example;
+
+const related = relatedPromptsFor(prompt, 4);
+
+/*
+ * Breadcrumb hub for this prompt. Only hubs that exist as routes are used, so
+ * the trail never links a page that does not exist; everything else in the
+ * library falls back to the library itself.
+ */
+const hubForCategory: Record<string, { label: string; href: string }> = {
+  "Image Generation": { label: "AI Images", href: "/prompts/image-generation/" },
+  "Video Generation": { label: "AI Videos", href: "/prompts/video-generation/" },
+};
+
+const hub = hubForCategory[category];
+
+const crumbs = [
+  { label: "Home", href: "/" },
+  { label: "Prompts", href: "/prompts/" },
+  ...(hub ? [{ label: hub.label, href: hub.href }] : []),
+  { label: prompt.title, href },
+];
+
+/*
+ * HowTo steps mirror the visible instructions exactly. Only the four real steps
+ * are declared - no extra content is invented to lengthen the page.
+ */
+const howToSchema = {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  name: `How to use the ${title} ${accentTitle}`.trim(),
+  description,
+  totalTime: "PT2M",
+  step: display.steps.map((step, index) => ({
+    "@type": "HowToStep",
+    position: index + 1,
+    name: step.title,
+    text: step.description,
+  })),
+};
+
+const exampleAlt = prompt.image
+  ? (prompt.imageAlt ?? `${title} example result generated with this prompt.`)
+  : `${title} prompt artwork placeholder`;
+
+/**
+ * The `HowTo` block is emitted alongside the page sections.
+ *
+ * Astro's compiler scans the frontmatter for tag openings, so a comment that
+ * spells out a tag name verbatim can confuse the script boundary detection and
+ * the following inline script is then parsed as markup. Keeping tag names in
+ * prose free of angle brackets avoids that entirely.
+ */
+const howToJsonLd = JSON.stringify(howToSchema);
+
+/*
+ * Which bracketed placeholder each optional input fills in the master prompt.
+ *
+ * Kept in the frontmatter, not the inline script: Astro's inline-script parser
+ * rejects a bare object literal in that position, and serialising the map here
+ * also keeps it next to the field definitions it belongs to. Each entry names
+ * the exact placeholder text, so a field can never overwrite text it was not
+ * meant to touch.
+ */
+const fieldPlaceholders: Record<string, string[]> = {
+  product: ["[Describe the product clearly.]"],
+  details: [
+    "[Colour, shape, material, packaging, label, logo placement, texture, proportions or other important visual details.]",
+    "[Describe shape, colour, texture, ingredients, layers, garnish, portion size or other important characteristics.]",
+  ],
+  dish: ["[Describe the food or beverage.]"],
+  topic: ["[What is the content about?]"],
+  text: ['[Exact short text or "No visible text".]'],
+};
+
+/** Only the fields this prompt actually renders are sent to the script. */
+const activePlaceholders: Record<string, string[]> = Object.fromEntries(
+  inputs
+    .filter((input) => input.id in fieldPlaceholders)
+    .map((input) => [input.id, fieldPlaceholders[input.id]]),
+);
+
+const fieldMapJson = JSON.stringify(activePlaceholders);
+---
+
+<Fragment>
+  <script type="application/ld+json" set:html={howToJsonLd} />
+
+  {
+    /* Consumed by the inline script; inert to anything that only reads the DOM. */
+  }
+  <script
+    type="application/json"
+    id="pvFieldMap"
+    set:html={fieldMapJson}
+  />
+
+<section class="pv-hero">
+    <div class="container">
+      <Breadcrumbs crumbs={crumbs} />
+      <div class="pv-hero__head">
+        <p class="pv-kicker">{category}</p>
+
+        <h1>
+          {title}
+          {accentTitle && <> <span>{accentTitle}</span></>}
+        </h1>
+
+        <p class="pv-hero__summary">{display.summary}</p>
+
+        <div class="pv-hero__actions">
+          <a class="pv-button pv-button--primary" href="#copy-the-prompt">
+            Get the prompt
+          </a>
+
+          <span class="pv-hero__kind">
+            {
+              display.kind === "personal"
+                ? "Works with your own photo"
+                : "Add a product or topic name"
+            }
+          </span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="pv-figure-section" aria-labelledby="pv-example-heading">
+    <div class="container">
+      <div class="pv-figure">
+        <PromptArt
+          variant={prompt.artVariant}
+          hue={prompt.artHue}
+          label={prompt.artLabel}
+          image={prompt.image}
+          alt={exampleAlt}
+          size="hero"
+          ratio={exampleRatio}
+        />
+
+        <div class="pv-figure__meta">
+          <h2 id="pv-example-heading" class="visually-hidden">
+            Example result
+          </h2>
+
+          {
+            prompt.image ? (
+              <span class="pv-figure__badge pv-figure__badge--real">
+                Example result
+              </span>
+            ) : (
+              <span class="pv-figure__badge pv-figure__badge--pending">
+                Example image coming soon
+              </span>
+            )
+          }
+
+          <p class="pv-figure__caption">
+            {
+              prompt.image ? (
+                <>
+                  Generated with this prompt and shown as a real example of its
+                  output. Your result depends on the photo or details you
+                  supply.
+                </>
+              ) : (
+                <>
+                  A real example image for this prompt has not been added yet.
+                  The frame above is placeholder artwork, not a stock photo
+                  standing in for this prompt's output - when an image is added
+                  it will be an actual result generated with this prompt.
+                </>
+              )
+            }
+          </p>
+        </div>
+      </div>
+
+      {
+        introDescription && (
+          <div class="pv-intro">
+            <h2>What this prompt does</h2>
+            <p>{introDescription}</p>
+          </div>
+        )
+      }
+
+      {
+        /*
+         * The example configuration, shown before the prompt itself.
+         *
+         * This is the one place the page can be honest about the two-step
+         * chain the master prompt sits in: the master prompt writes an image
+         * prompt, and that written prompt produces the image. Presenting the
+         * fields alone would imply the master prompt output the picture
+         * directly, which is exactly the misreading this block prevents.
+         */
+        example && (
+          <div class="pv-config">
+            <h2 id="pv-config-heading">Example configuration</h2>
+
+            <p class="pv-config__subject">{example.subject}</p>
+
+            <p class="pv-config__chain">
+              These are the values filled into the master prompt's bracketed
+              fields. The master prompt returns a <em>written</em> image prompt
+              - it does not generate an image itself. Send that written prompt
+              to an image model to get the picture below.
+            </p>
+
+            <dl class="pv-config__list">
+              {example.fields.map((field) => (
+                <div class="pv-config__row">
+                  <dt class="pv-config__field">
+                    {field.field}
+                    <span
+                      class:list={[
+                        "pv-config__source",
+                        `pv-config__source--${field.source}`,
+                      ]}
+                    >
+                      {field.source === "registry" ? "Pre-filled" : "Added for this example"}
+                    </span>
+                  </dt>
+                  <dd class="pv-config__value">
+                    {field.value}
+                    {field.note && (
+                      <span class="pv-config__note">{field.note}</span>
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+
+            <div class="pv-config__render">
+              <h3>Then send the written prompt to an image model</h3>
+              <p>{example.renders}</p>
+              <p class="pv-config__format">{example.format}</p>
+            </div>
+
+            {
+              example.sources && (
+                <div class="pv-config__sources">
+                  <h3>Sources and notes</h3>
+                  <ul>
+                    {example.sources.map((source) => (
+                      <li>{source}</li>
+                    ))}
+                  </ul>
+                  {example.note && <p class="pv-config__caveat">{example.note}</p>}
+                </div>
+              )
+            }
+          </div>
+        )
+      }
+    </div>
+  </section>
+
+  <section
+    class="pv-prompt"
+    id="copy-the-prompt"
+    aria-labelledby="pv-prompt-heading"
+  >
+    <div class="container pv-prompt__inner">
+      <div class="pv-prompt__aside">
+        <p class="pv-kicker">Ready to use</p>
+        <h2 id="pv-prompt-heading">{display.panelTitle}</h2>
+        <p>{display.panelNote}</p>
+
+        {
+          inputs.length > 0 && (
+            <div class="pv-inputs">
+              {inputs.map((input) => (
+                <div class="pv-field">
+                  <label class="pv-field__label" for={`pvField-${input.id}`}>
+                    {input.label}
+                  </label>
+
+                  <input
+                    class="pv-field__input"
+                    id={`pvField-${input.id}`}
+                    type="text"
+                    value={input.defaultValue}
+                    placeholder={input.placeholder}
+                    maxlength={input.max}
+                    autocomplete="off"
+                    data-pv-input={input.id}
+                  />
+
+                  <p class="pv-field__hint">{input.hint}</p>
+                </div>
+              ))}
+            </div>
+          )
+        }
+
+        <button
+          id="copyPrompt"
+          class="pv-button pv-button--primary pv-button--copy"
+          type="button"
+        >
+          Copy Prompt
+        </button>
+
+        <p
+          id="copyMessage"
+          class="pv-copy-message"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+        </p>
+      </div>
+
+      <div class="pv-prompt__panel">
+        <div class="pv-prompt__panel-head">
+          <span>Complete prompt</span>
+
+          {
+            display.kind === "personal" ? (
+              <span class="pv-prompt__tag">No edits needed</span>
+            ) : (
+              <span class="pv-prompt__tag">Your details filled in</span>
+            )
+          }
+        </div>
+
+        <pre id="promptText" tabindex="0">{masterPrompt}</pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="pv-steps" id="how-to-use" aria-labelledby="pv-steps-heading">
+    <div class="container">
+      <div class="pv-heading">
+        <p class="pv-kicker">How to use it</p>
+
+        <h2 id="pv-steps-heading">
+          {
+            display.kind === "personal"
+              ? "Four steps from your photo to the finished image."
+              : "Four steps from the prompt to the finished image."
+          }
+        </h2>
+      </div>
+
+      <ol class="pv-step-list">
+        {
+          display.steps.map((step, index) => (
+            <li class="pv-step">
+              <span class="pv-step__number">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+
+              <div>
+                <h3>{step.title}</h3>
+                <p>{step.description}</p>
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </section>
+
+  {
+    related.length > 0 && (
+      <section class="pv-related" aria-labelledby="pv-related-heading">
+        <div class="container">
+          <div class="pv-heading">
+            <p class="pv-kicker">Related prompts</p>
+            <h2 id="pv-related-heading">More visual prompts like this one.</h2>
+          </div>
+
+          <div class="pv-related__grid">
+            {related.map((item) => (
+              <PromptCard prompt={item} badge={item.category} />
+            ))}
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  <section class="pv-next">
+    <div class="container pv-next__box">
+      <div>
+        <p class="pv-kicker">Browse more</p>
+
+        <h2>More practical prompts for real work.</h2>
+
+        <p>
+          Browse the KRIYANO Prompt Library for prompts covering work, business,
+          research, operations and creative tasks.
+        </p>
+      </div>
+
+      <a href="/prompts/" class="pv-button pv-button--secondary">
+        Browse Prompt Library
+      </a>
+    </div>
+  </section>
+</Fragment>
+
+<script>
+  // Copy behaviour and, for prompts that need them, the small number of
+  // optional details.
+  //
+  // The prompt is read from the panel every time, so whatever the visitor can
+  // see is exactly what reaches the clipboard. There is no second copy of the
+  // text that could drift out of sync with the panel.
+  //
+  // Clipboard permissions vary: `navigator.clipboard` requires a secure
+  // context, so it is unavailable over plain http on a LAN address. The
+  // fallback selects the prompt text and says so rather than failing quietly.
+  //
+  // Each field names the exact bracketed placeholder it fills in the master
+  // prompt, so a field can never overwrite text it was not meant to touch. A
+  // field left empty keeps the placeholder default already inside the prompt.
+  // The map is serialised here rather than written as an object literal
+  // because Astro's inline-script parser rejects a bare object literal in this
+  // position.
+  const fieldReplacements = JSON.parse(
+    document.getElementById("pvFieldMap").textContent || "{}",
+  );
+
+  function setupVisualPromptControls() {
+    const root = document.querySelector(".pv-prompt");
+    const copyButton = document.querySelector("#copyPrompt");
+    const promptText = document.querySelector("#promptText");
+    const copyMessage = document.querySelector("#copyMessage");
+
+    if (
+      !root ||
+      !copyButton ||
+      !promptText ||
+      !copyMessage ||
+      root.dataset.initialized === "true"
+    ) {
+      return;
+    }
+
+    root.dataset.initialized = "true";
+
+    /*
+     * The original prompt, captured once. Every edit rebuilds from this rather
+     * than from the current panel contents, so editing is reversible and
+     * repeated keystrokes cannot compound a replacement.
+     */
+    const base = promptText.textContent ?? "";
+
+    const fields = [...root.querySelectorAll("[data-pv-input]")];
+
+    const render = () => {
+      if (fields.length === 0) return;
+
+      let next = base;
+
+      fields.forEach((field) => {
+        const id = field.dataset.pvInput ?? "";
+        const value = field.value.trim();
+
+        // An empty field keeps the default already written into the prompt.
+        if (value.length === 0) return;
+
+        for (const placeholder of fieldReplacements[id] ?? []) {
+          next = next.split(placeholder).join(value);
+        }
+      });
+
+      promptText.textContent = next;
+    };
+
+    fields.forEach((field) => field.addEventListener("input", render));
+
+    render();
+
+    let resetTimer;
+
+    const announce = (message: string, ok: boolean) => {
+      copyMessage.textContent = message;
+      copyMessage.dataset.state = ok ? "success" : "error";
+    };
+
+    /** Best-effort selection so the visitor can still copy by hand. */
+    const selectPrompt = () => {
+      const selection = window.getSelection();
+      if (!selection) return;
+
+      const range = document.createRange();
+      range.selectNodeContents(promptText);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    };
+
+    copyButton.addEventListener("click", async () => {
+      if (resetTimer !== undefined) clearTimeout(resetTimer);
+
+      copyMessage.textContent = "";
+      copyButton.disabled = true;
+
+      try {
+        if (!navigator.clipboard) throw new Error("clipboard unavailable");
+
+        // textContent includes the whole prompt, edited values included.
+        await navigator.clipboard.writeText(promptText.textContent ?? "");
+
+        copyButton.textContent = "Copied \u2713";
+        announce("Complete prompt copied to clipboard.", true);
+
+        resetTimer = setTimeout(() => {
+          copyButton.textContent = "Copy Prompt";
+          copyMessage.textContent = "";
+        }, 3000);
+      } catch {
+        selectPrompt();
+
+        copyButton.textContent = "Copy Prompt";
+        announce(
+          "Automatic copying is unavailable here. The prompt is selected - press Ctrl+C (or Cmd+C) to copy it.",
+          false,
+        );
+      } finally {
+        copyButton.disabled = false;
+      }
+    });
+  }
+
+  setupVisualPromptControls();
+  document.addEventListener("astro:page-load", setupVisualPromptControls);
+</script>
+
+<style>
+  /* ---- Header --------------------------------------------------------- */
+
+  .pv-hero {
+    padding: 30px 0 26px;
+  }
+
+  .pv-hero__head {
+    margin-top: 24px;
+  }
+
+  .pv-kicker {
+    margin: 0;
+    color: var(--color-cyan-deep);
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+  }
+
+  .pv-hero h1 {
+    max-width: 900px;
+    margin-top: 12px;
+    color: var(--color-ink);
+    font-size: clamp(2.1rem, 5vw, 3.9rem);
+    line-height: 1.02;
+    letter-spacing: -0.045em;
+  }
+
+  .pv-hero h1 span {
+    color: var(--color-cyan-deep);
+  }
+
+  .pv-hero__summary {
+    max-width: 660px;
+    margin-top: 16px;
+    color: var(--color-slate);
+    font-size: 1.02rem;
+    line-height: 1.65;
+  }
+
+  .pv-hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    margin-top: 24px;
+  }
+
+  .pv-hero__kind {
+    color: var(--color-slate-soft);
+    font-size: 0.82rem;
+  }
+
+  /* ---- Buttons -------------------------------------------------------- */
+
+  .pv-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    padding: 0 22px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 0.88rem;
+    font-weight: 750;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      background 0.18s ease,
+      border-color 0.18s ease;
+  }
+
+  .pv-button--primary {
+    border-color: var(--color-ink);
+    background: var(--color-ink);
+    color: #ffffff;
+  }
+
+  .pv-button--primary:hover {
+    background: var(--color-ink-soft);
+    border-color: var(--color-ink-soft);
+  }
+
+  .pv-button--secondary {
+    border-color: var(--color-mist-line);
+    background: #ffffff;
+    color: var(--color-ink);
+  }
+
+  .pv-button--secondary:hover {
+    border-color: var(--color-ink);
+  }
+
+  .pv-button:focus-visible,
+  .pv-prompt__panel pre:focus-visible,
+  .pv-field__input:focus-visible {
+    outline: 2px solid var(--color-cyan-deep);
+    outline-offset: 2px;
+  }
+
+  .pv-button[disabled] {
+    cursor: progress;
+    opacity: 0.72;
+  }
+
+  /* ---- Example figure -------------------------------------------------
+     The image is the first thing after the title. Nothing sits between the
+     heading and the example result. */
+
+  .pv-figure-section {
+    padding: 4px 0 8px;
+  }
+
+  .pv-figure {
+    overflow: hidden;
+    border: 1px solid var(--color-mist-line);
+    border-radius: 16px;
+    background: var(--color-mist);
+  }
+
+  .pv-figure__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 10px 16px;
+    padding: 16px 20px;
+    border-top: 1px solid var(--color-mist-line);
+    background: #ffffff;
+  }
+
+  .pv-figure__badge {
+    flex-shrink: 0;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .pv-figure__badge--real {
+    border: 1px solid rgba(27, 109, 148, 0.28);
+    background: rgba(112, 214, 255, 0.16);
+    color: var(--color-cyan-deep);
+  }
+
+  .pv-figure__badge--pending {
+    border: 1px solid var(--color-mist-line);
+    background: var(--color-mist);
+    color: var(--color-slate);
+  }
+
+  .pv-figure__caption {
+    flex: 1 1 320px;
+
+  /* ---- Example configuration ------------------------------------------ */
+
+  .pv-config {
+    margin-top: 34px;
+    padding: 28px 30px 30px;
+    border: 1px solid var(--color-mist-line);
+    border-radius: 14px;
+    background: #ffffff;
+  }
+
+  .pv-config h2 {
+    margin: 0 0 4px;
+    color: var(--color-ink);
+    font-size: clamp(1.25rem, 2.4vw, 1.7rem);
+    letter-spacing: -0.03em;
+  }
+
+  .pv-config h3 {
+    margin: 0 0 8px;
+    color: var(--color-ink);
+    font-size: 0.9rem;
+  }
+
+  .pv-config__subject {
+    margin: 8px 0 0;
+    color: var(--color-slate);
+    font-size: 0.95rem;
+    line-height: 1.6;
+  }
+
+  .pv-config__chain {
+    margin: 14px 0 0;
+    padding: 14px 16px;
+    border-left: 3px solid var(--color-cyan-deep);
+    border-radius: 0 9px 9px 0;
+    background: var(--color-mist);
+    color: var(--color-slate);
+    font-size: 0.86rem;
+    line-height: 1.65;
+  }
+
+  .pv-config__list {
+    margin: 24px 0 0;
+    padding: 0;
+  }
+
+  .pv-config__row {
+    display: grid;
+    grid-template-columns: minmax(180px, 260px) minmax(0, 1fr);
+    gap: 16px;
+    padding: 13px 0;
+    border-top: 1px solid var(--color-mist-line);
+  }
+
+  .pv-config__field {
+    color: var(--color-ink);
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+
+  .pv-config__source {
+    display: block;
+    margin-top: 5px;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: none;
+  }
+
+  .pv-config__source--registry {
+    color: var(--color-cyan-deep);
+  }
+
+  .pv-config__source--proposed {
+    color: #8a6d3b;
+  }
+
+  .pv-config__value {
+    margin: 0;
+    color: var(--color-slate);
+    font-size: 0.86rem;
+    line-height: 1.65;
+  }
+
+  .pv-config__note {
+    display: block;
+    margin-top: 5px;
+    color: var(--color-slate-soft);
+    font-size: 0.78rem;
+    font-style: italic;
+    line-height: 1.55;
+  }
+
+  .pv-config__render,
+  .pv-config__sources {
+    margin-top: 24px;
+    padding: 18px 20px;
+    border-radius: 10px;
+    background: var(--color-mist);
+  }
+
+  .pv-config__render p,
+  .pv-config__sources p {
+    color: var(--color-slate);
+    font-size: 0.85rem;
+    line-height: 1.65;
+  }
+
+  .pv-config__format {
+    margin-top: 8px;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    font-size: 0.76rem !important;
+    color: var(--color-slate-soft) !important;
+  }
+
+  .pv-config__sources ul {
+    margin: 0;
+    padding-left: 18px;
+  }
+
+  .pv-config__sources li {
+    color: var(--color-slate);
+    font-size: 0.82rem;
+    line-height: 1.6;
+  }
+
+  .pv-config__caveat {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--color-mist-line);
+    font-style: italic;
+  }
+
+  /* ---- Prompt panel --------------------------------------------------- */
+
+  .pv-prompt {
+    padding: 54px 0 58px;
+    border-top: 1px solid var(--color-mist-line);
+    border-bottom: 1px solid var(--color-mist-line);
+    background: var(--color-mist);
+    scroll-margin-top: 90px;
+  }
+
+  .pv-prompt__inner {
+    display: grid;
+    grid-template-columns: minmax(250px, 330px) minmax(0, 1fr);
+    gap: 34px;
+    align-items: start;
+  }
+
+  .pv-prompt__aside h2 {
+    margin: 10px 0 0;
+    color: var(--color-ink);
+    font-size: clamp(1.4rem, 2.8vw, 2rem);
+    line-height: 1.08;
+    letter-spacing: -0.035em;
+  }
+
+  .pv-prompt__aside > p:not(.pv-kicker) {
+    margin-top: 12px;
+    color: var(--color-slate);
+    font-size: 0.9rem;
+    line-height: 1.65;
+  }
+
+  .pv-inputs {
+    display: grid;
+    gap: 16px;
+    margin-top: 22px;
+  }
+
+  .pv-field__label {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--color-ink);
+    font-size: 0.79rem;
+    font-weight: 750;
+  }
+
+  .pv-field__input {
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-mist-line);
+    border-radius: 9px;
+    background: #ffffff;
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 0.88rem;
+  }
+
+  .pv-field__hint {
+    margin-top: 6px;
+    color: var(--color-slate-soft);
+    font-size: 0.76rem;
+    line-height: 1.5;
+  }
+
+  .pv-button--copy {
+    width: 100%;
+    margin-top: 22px;
+  }
+
+  .pv-copy-message {
+    min-height: 1.2em;
+    margin-top: 10px;
+    font-size: 0.78rem;
+    line-height: 1.5;
+  }
+
+  .pv-copy-message[data-state="success"] {
+    color: #1f7a4d;
+  }
+
+  .pv-copy-message[data-state="error"] {
+    color: #9a3412;
+  }
+
+  .pv-prompt__panel {
+    overflow: hidden;
+    border: 1px solid var(--color-mist-line);
+    border-radius: 14px;
+    background: #ffffff;
+  }
+
+  .pv-prompt__panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 13px 18px;
+    border-bottom: 1px solid var(--color-mist-line);
+    color: var(--color-ink);
+    font-size: 0.76rem;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+
+  .pv-prompt__tag {
+    color: var(--color-slate-soft);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+
+  .pv-prompt__panel pre {
+    max-height: 560px;
+    margin: 0;
+    padding: 22px;
+    overflow: auto;
+    background: #fbfdfe;
+    color: #1f2a37;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    font-size: 0.79rem;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* ---- Steps and related prompts -------------------------------------- */
+
+  .pv-steps,
+  .pv-related {
+    padding: 62px 0;
+  }
+
+  .pv-related {
+    border-top: 1px solid var(--color-mist-line);
+  }
+
+  .pv-heading {
+    max-width: 700px;
+  }
+
+  .pv-heading h2 {
+    margin: 10px 0 0;
+    color: var(--color-ink);
+    font-size: clamp(1.7rem, 3.5vw, 2.6rem);
+    line-height: 1.06;
+    letter-spacing: -0.04em;
+  }
+
+  .pv-step-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin: 30px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .pv-step {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 14px;
+    padding: 22px;
+    border: 1px solid var(--color-mist-line);
+    border-radius: 13px;
+    background: #ffffff;
+  }
+
+  .pv-step__number {
+    color: var(--color-cyan-deep);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+  }
+
+  .pv-step h3 {
+    margin: 0;
+    color: var(--color-ink);
+    font-size: 0.98rem;
+  }
+
+  .pv-step p {
+    margin-top: 7px;
+    color: var(--color-slate);
+    font-size: 0.85rem;
+    line-height: 1.65;
+  }
+
+  .pv-related__grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+    margin-top: 30px;
+  }
+
+  /* ---- Closing block --------------------------------------------------- */
+
+  .pv-next {
+    padding: 56px 0 66px;
+    border-top: 1px solid var(--color-mist-line);
+    background: var(--color-mist);
+  }
+
+  .pv-next__box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 26px;
+  }
+
+  .pv-next__box h2 {
+    margin: 10px 0 0;
+    color: var(--color-ink);
+    font-size: clamp(1.7rem, 3.6vw, 2.7rem);
+    line-height: 1.05;
+    letter-spacing: -0.04em;
+  }
+
+  .pv-next__box p {
+    max-width: 620px;
+    margin-top: 12px;
+    color: var(--color-slate);
+  }
+
+  /* ---- Responsive ------------------------------------------------------ */
+
+  @media (max-width: 1000px) {
+    .pv-prompt__inner {
+      grid-template-columns: 1fr;
+    }
+
+    .pv-related__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 720px) {
+    .pv-hero {
+      padding-top: 22px;
+    }
+
+    .pv-prompt {
+      padding: 42px 0 46px;
+    }
+
+    .pv-steps,
+    .pv-related {
+      padding: 48px 0;
+    }
+
+    .pv-step-list {
+      grid-template-columns: 1fr;
+    }
+
+    /* Stack the configuration rows: the label column is too narrow to read
+       beside the value on a phone. */
+    .pv-config {
+      padding: 22px 20px 24px;
+    }
+
+    .pv-config__row {
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+
+    .pv-prompt__panel pre {
+      max-height: 420px;
+      padding: 18px;
+      font-size: 0.75rem;
+    }
+  }
+</style>

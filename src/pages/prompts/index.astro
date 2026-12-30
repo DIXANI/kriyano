@@ -1,282 +1,362 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import { promptLibrary } from "../../data/promptLibrary";
+import PromptCard from "../../components/PromptCard.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import {
+  visualPrompts,
+  allCategories,
+  activeStyleFacets,
+  suggestedSearches,
+} from "../../data/promptDiscovery";
 
-const categories = [
-  {
-    title: "Work & Productivity",
-    description: "Prompts for emails, reports, planning, summaries, meetings and everyday professional work.",
-    count: "12 prompts",
-    href: "/prompts/work-productivity/",
-  },
-  {
-    title: "Business",
-    description: "Prompts for business planning, customer communication, operations and decision-making.",
-    count: "10 prompts",
-    href: "/prompts/business/",
-  },
-  {
-    title: "Marketing",
-    description: "Prompts for campaigns, social media, offers, positioning, ads and customer research.",
-    count: "10 prompts",
-    href: "/prompts/marketing/",
-  },
-  {
-    title: "Writing",
-    description: "Prompts for articles, rewriting, editing, outlines, summaries and professional writing.",
-    count: "8 prompts",
-    href: "/prompts/writing/",
-  },
-  {
-    title: "Research",
-    description: "Prompts for structured research, comparisons, analysis, fact-finding and synthesis.",
-    count: "8 prompts",
-    href: "/prompts/research/",
-  },
-  {
-    title: "Creators",
-    description: "Prompts for content ideas, scripts, captions, storytelling and creator workflows.",
-    count: "10 prompts",
-    href: "/prompts/creators/",
-  },
-  {
-    title: "Image Generation",
-    description: "Prompt frameworks for product photography, food, portraits, thumbnails and visual concepts.",
-    count: "8 prompts",
-    href: "/prompts/image-generation/",
-  },
-  {
-    title: "Video Generation",
-    description: "Prompts for AI video scenes, camera direction, motion, visual continuity and short-form content.",
-    count: "8 prompts",
-    href: "/prompts/video-generation/",
-  },
-  {
-    title: "Operations & Logistics",
-    description: "Prompts for SOPs, inventory, warehouse processes, investigations, reporting and workflow improvement.",
-    count: "10 prompts",
-    href: "/prompts/operations-logistics/",
-  },
+/*
+ * Server-rendered discovery page.
+ *
+ * Every prompt is rendered into the initial HTML so crawlers and no-JavaScript
+ * visitors see the whole library. Client-side filtering only toggles the
+ * `hidden` attribute on cards already present in the document.
+ *
+ * `q`, `category` and `style` are read here for the statically-built HTML.
+ * Because the page is static, the filter script re-reads `location.search` on
+ * load so a live visitor's URL always wins.
+ */
+const params = Astro.url.searchParams;
+const initialQuery = (params.get("q") ?? "").trim();
+const initialCategory = (params.get("category") ?? "").trim();
+const initialStyle = (params.get("style") ?? "").trim();
+
+const normalize = (value: string): string =>
+  value.toLowerCase().trim().replace(/\s+/g, " ");
+
+const haystackFor = (prompt: (typeof visualPrompts)[number]): string =>
+  `${prompt.title} ${prompt.category} ${prompt.description} ${
+    prompt.keywords ?? ""
+  }`.toLowerCase();
+
+/*
+ * Style membership is resolved here from the shared `activeStyleFacets`
+ * lists, so the client filter can never disagree with the data layer about
+ * which style a prompt belongs to.
+ */
+const styleSlugsByFacet = new Map<string, Set<string>>(
+  activeStyleFacets.map(({ facet, prompts }) => [
+    facet.name,
+    new Set(prompts.map((prompt) => prompt.slug)),
+  ]),
+);
+
+/*
+ * The library is a record list, and four records are deliberately cross-listed:
+ * the same prompt URL appears once per hub it belongs to (Market Research under
+ * Business and Research, Root Cause Analysis under Business and Operations,
+ * Social Media Content Planner and Content Repurposing under Marketing and
+ * Creators). Listing one href twice inside a single grid would show the visitor
+ * a duplicate card and make the result count wrong, so the library grid keeps
+ * the first occurrence of each href. Every record still drives its own hub.
+ */
+const seenHrefs = new Set<string>();
+
+const cards = visualPrompts
+  .filter((prompt) => {
+    if (seenHrefs.has(prompt.href)) return false;
+    seenHrefs.add(prompt.href);
+    return true;
+  })
+  .map((prompt) => ({
+    prompt,
+    haystack: haystackFor(prompt),
+    styles: activeStyleFacets
+      .filter(({ facet }) => styleSlugsByFacet.get(facet.name)?.has(prompt.slug))
+      .map(({ facet }) => facet.name)
+      .join(" "),
+  }));
+
+const queryWords = normalize(initialQuery).split(" ").filter(Boolean);
+const isFiltered =
+  queryWords.length > 0 || initialCategory !== "" || initialStyle !== "";
+
+/* Pre-filter only when a filter is present; otherwise every card renders. */
+const visibleSlugs = new Set(
+  isFiltered
+    ? cards
+        .filter(({ prompt, haystack, styles }) => {
+          const matchesQuery = queryWords.every((word) =>
+            haystack.includes(word),
+          );
+          const matchesCategory =
+            initialCategory === "" || prompt.category === initialCategory;
+          const matchesStyle =
+            initialStyle === "" || styles.split(" ").includes(initialStyle);
+          return matchesQuery && matchesCategory && matchesStyle;
+        })
+        .map(({ prompt }) => prompt.slug)
+    : cards.map(({ prompt }) => prompt.slug),
+);
+
+const visibleCount = visibleSlugs.size;
+
+/*
+ * The number of distinct prompts a visitor can browse. `totalPromptCount` in
+ * the data layer counts records, and four records are cross-listed across two
+ * hubs, so the browsable total is the de-duplicated card count. Both numbers
+ * are honest; this page needs the one that matches the grid.
+ */
+const libraryCount = cards.length;
+
+const crumbs = [
+  { label: "Home", href: "/" },
+  { label: "Prompt Library", href: "/prompts/" },
 ];
 
-const featuredPrompts = [
-  {
-    title: "Professional Email Writer",
-    category: "Work",
-    description: "Turn a rough message into a clear, professional email with the right tone and structure.",
-    href: "/prompts/professional-email-writer/",
+const siteUrl = Astro.site ?? new URL("https://kriyano.com");
+
+const schema = {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name: "AI Prompt Library",
+  url: new URL(Astro.url.pathname, siteUrl).toString(),
+  description:
+    "Browse practical AI prompt templates for images, video, marketing, writing, research, business and creators.",
+  mainEntity: {
+    "@type": "ItemList",
+    numberOfItems: libraryCount,
+    itemListElement: visualPrompts.map((prompt, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: prompt.title,
+      url: new URL(prompt.href, siteUrl).toString(),
+    })),
   },
-{
-  title: "SOP Creation Prompt",
-  category: "Operations",
-  description: "Create a structured standard operating procedure from a process, task or workflow.",
-  href: "/prompts/sop-creation/",
-},
-  {
-  title: "Product Photography Prompt",
-  category: "Image Generation",
-  description: "Create detailed prompts for professional product photography and commercial visuals.",
-  href: "/prompts/product-photography/",
-  },
-  {
-    title: "Research & Comparison Prompt",
-    category: "Research",
-    description: "Guide AI through a structured comparison using clear criteria, evidence and recommendations.",
-    href: "/prompts/research-comparison/",
-  },
-  {
-  title: "Social Media Content Planner",
-  category: "Creators",
-  description: "Plan useful social media content around your audience, goals and content pillars.",
-  href: "/prompts/social-media-content-planner/",
-},
-  {
-    title: "Inventory Discrepancy Investigation",
-    category: "Operations",
-    description: "Investigate physical-versus-system stock differences before making inventory adjustments.",
-    href: "/prompts/inventory-discrepancy-investigation/",
-  },
-];
+};
+
+const heroSuggestions = suggestedSearches.slice(0, 5);
 ---
+
+
 
 <BaseLayout
   title="AI Prompt Library | KRIYANO"
   description="Explore practical AI prompts for work, business, creators, research, marketing, operations and more."
+  themeColor="#101827"
+  accent="prompt"
+  schema={schema}
 >
   <section class="prompt-hero">
-    <div class="container hero-grid">
-      <div>
-        <div class="section-kicker">KRIYANO PROMPT LIBRARY</div>
+    <div class="container">
+      <Breadcrumbs crumbs={crumbs} />
 
-        <h1>
-          Prompts built around
-          <span>real tasks.</span>
-        </h1>
+      <div class="section-kicker" style="margin-top:26px">
+        KRIYANO PROMPT LIBRARY
+      </div>
+
+      <h1>
+        Prompts built around
+        <span>real tasks.</span>
+      </h1>
+
+      <p class="prompt-hero__lead">
+        {libraryCount} prompts across {allCategories.length} categories for
+        work, business, research, content creation and everyday
+        problem-solving. Filter by what you need to do, then adapt the prompt
+        to your own situation.
+      </p>
+
+      <div class="prompt-search__suggestions">
+        <span class="prompt-search__suggestions-label">Try a search</span>
+        {
+          heroSuggestions.map((term) => (
+            <a
+              class="prompt-search__chip"
+              href={`/prompts/?q=${encodeURIComponent(term)}`}
+            >
+              {term}
+            </a>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+
+  <section
+    class="prompt-filter"
+    id="promptFilters"
+    aria-labelledby="promptFilterHeading"
+  >
+    <div class="container">
+      <h2 class="visually-hidden" id="promptFilterHeading">
+        Filter the prompt library
+      </h2>
+
+      <form
+        class="prompt-filter__row"
+        id="promptFilterForm"
+        action="/prompts/"
+        method="get"
+        role="search"
+      >
+        <div class="prompt-filter__field">
+          <label class="prompt-filter__label" for="promptSearch">
+            Search prompts
+          </label>
+
+          <div class="prompt-filter__search">
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5"></path>
+            </svg>
+
+            <input
+              id="promptSearch"
+              name="q"
+              type="search"
+              value={initialQuery}
+              placeholder="Search product photography, SOPs, research..."
+              autocomplete="off"
+            />
+          </div>
+        </div>
+
+        <div class="prompt-filter__field">
+          <label class="prompt-filter__label" for="promptCategory">
+            Category
+          </label>
+
+          <select
+            id="promptCategory"
+            name="category"
+            class="prompt-filter__select"
+          >
+            <option value="">All categories</option>
+            {
+              allCategories.map((category) => (
+                <option value={category.title}>{category.title}</option>
+              ))
+            }
+          </select>
+        </div>
+
+        <div class="prompt-filter__field">
+          <label class="prompt-filter__label" for="promptStyle">
+            Visual style
+          </label>
+
+          <select id="promptStyle" name="style" class="prompt-filter__select">
+            <option value="">Any style</option>
+            {
+              activeStyleFacets.map(({ facet }) => (
+                <option value={facet.name}>{facet.name}</option>
+              ))
+            }
+          </select>
+        </div>
+
+        <div class="prompt-filter__actions">
+          <button class="prompt-filter__reset" id="promptReset" type="button">
+            Reset filters
+          </button>
+        </div>
+      </form>
+
+      <p
+        class="prompt-filter__count"
+        id="promptCount"
+        role="status"
+        aria-live="polite"
+      >
+        Showing <strong>{visibleCount}</strong> of {libraryCount} prompts.
+      </p>
+
+      <div class="prompt-filter__applied" id="promptApplied" hidden>
+        <span class="prompt-filter__applied-label">Active filters</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="promptResultsSection">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">All prompts</div>
+          <h2>Browse the full library.</h2>
+        </div>
 
         <p>
-          Browse practical prompt frameworks for work, business, research,
-          content creation and everyday problem-solving.
+          Every prompt below is a complete framework you can adapt. Use the
+          filters to narrow the list, or open a prompt to see its full
+          structure, example and tips.
         </p>
       </div>
 
-      <div class="prompt-search-box">
-        <span class="search-label">Find a prompt</span>
+      <div class="prompt-grid" id="promptGrid">
+        {
+          cards.map(({ prompt, haystack, styles }) => (
+            <div
+              class="prompt-grid__cell"
+              data-prompt-cell
+              data-prompt-category={prompt.category}
+              data-prompt-styles={styles}
+              data-prompt-haystack={haystack}
+              hidden={!visibleSlugs.has(prompt.slug)}
+            >
+              <PromptCard prompt={prompt} badge={prompt.category} />
+            </div>
+          ))
+        }
+      </div>
 
-        <div class="search-input-wrap">
-          <input
-            type="search"
-            id="promptSearch"
-            placeholder="Search emails, SOPs, research, images..."
-            aria-label="Search prompts"
-          />
+      <div class="prompt-empty" id="promptEmpty" hidden={visibleCount !== 0}>
+        <h2>No prompts match those filters.</h2>
 
-          <span class="search-icon">⌕</span>
+        <p>
+          Nothing in the library matches
+          <span class="prompt-empty__term" id="promptEmptyTerm"></span>
+          right now. Try fewer words, a different category, or reset the
+          filters to see all {libraryCount} prompts again.
+        </p>
+
+        <div class="prompt-empty__actions">
+          <button
+            class="prompt-filter__reset"
+            id="promptEmptyReset"
+            type="button"
+          >
+            Reset filters
+          </button>
+          <a class="prompt-search__chip" href="/tools/prompt-builder/">
+            Build a custom prompt
+          </a>
         </div>
 
-        <div class="search-filter-wrap">
-  <label for="promptCategory">
-    Filter by category
-  </label>
-
-  <select
-    id="promptCategory"
-    aria-label="Filter prompts by category"
-  >
-    <option value="all">All Categories</option>
-    <option value="work & productivity">Work & Productivity</option>
-    <option value="business">Business</option>
-    <option value="marketing">Marketing</option>
-    <option value="writing">Writing</option>
-    <option value="research">Research</option>
-    <option value="creators">Creators</option>
-    <option value="image generation">Image Generation</option>
-    <option value="video generation">Video Generation</option>
-    <option value="operations & logistics">Operations & Logistics</option>
-  </select>
-  <button
-    type="button"
-    class="search-reset"
-    id="searchReset"
-  >
-    Clear search
-  </button>
-</div>
-
-        <div class="search-note">
-          Search prompt categories and featured prompts.
+        <div class="prompt-empty__suggestions">
+          <div class="prompt-search__suggestions">
+            <span class="prompt-search__suggestions-label">
+              Searches with results
+            </span>
+            {
+              heroSuggestions.map((term) => (
+                <a
+                  class="prompt-search__chip"
+                  href={`/prompts/?q=${encodeURIComponent(term)}`}
+                >
+                  {term}
+                </a>
+              ))
+            }
+          </div>
         </div>
       </div>
     </div>
   </section>
-
-  <section
-  class="global-search-results hidden"
-  id="globalSearchResults"
->
-  <div class="container">
-    <div class="search-results-head">
-      <div>
-        <div class="section-kicker">Search results</div>
-        <h2>
-          Matching prompts.
-        </h2>
-      </div>
-
-      <div
-        class="search-results-count"
-        id="searchResultsCount"
-      >
-        0 results
-      </div>
-    </div>
-
-    <div
-      class="global-results-list"
-      id="globalResultsList"
-    >
-      {
-        promptLibrary.map((prompt) => (
-          
-
-          <article
-  class="global-result-row"
-  data-category={prompt.category.toLowerCase()}
-  data-search={`
-    ${prompt.title}
-    ${prompt.category}
-    ${prompt.description}
-    ${prompt.keywords ?? ""}
-  `.toLowerCase()}
->
-
-            <div class="global-result-category">
-              {prompt.category}
-            </div>
-
-            <div class="global-result-content">
-           <h3
-            class="search-highlight-target"
-           data-original={prompt.title}
-           >
-            {prompt.title}
-           </h3>
-
-            <p
-             class="search-highlight-target"
-             data-original={prompt.description}
-             >
-             {prompt.description}
-               </p>
-            </div>
-
-            <div class="global-result-action">
-              <a href={prompt.href}>
-                View prompt ↗
-              </a>
-            </div>
-          </article>
-        ))
-      }
-
-      <div
-        class="global-no-results hidden"
-        id="globalNoResults"
-      >
-        <strong>No matching prompts found.</strong>
-
-        <span>
-          Try another keyword such as inventory, email, video,
-          business or research.
-        </span>
-      </div>
-    </div>
-  </div>
-</section>
-
-  <section class="library-strip">
-    <div class="container strip-grid">
-      <div>
-        <strong>9</strong>
-        <span>Categories</span>
-      </div>
-
-      <div>
-        <strong>Practical</strong>
-        <span>Task-focused prompts</span>
-      </div>
-
-      <div>
-        <strong>Editable</strong>
-        <span>Customize for your needs</span>
-      </div>
-
-      <div>
-        <strong>Free</strong>
-        <span>Core library</span>
-      </div>
-    </div>
-  </section>
-
   <section class="section">
     <div class="container">
       <div class="section-head">
@@ -297,100 +377,14 @@ const featuredPrompts = [
 
       <div class="category-grid">
         {
-  categories.map((category, index) => {
-    const isAvailable = category.href !== "#";
-
-    return (
-     <a
-  href={isAvailable ? category.href : "#"}
-  class:list={[
-    "category-card",
-    !isAvailable && "category-card-disabled",
-  ]}
-  data-search={`${category.title} ${category.description}`.toLowerCase()}
-  aria-disabled={!isAvailable}
-  tabindex={isAvailable ? 0 : -1}
->
-        <div class="category-top">
-          <span class="category-number">
-            {String(index + 1).padStart(2, "0")}
-          </span>
-
-          <span class="category-count">{category.count}</span>
-        </div>
-
-        <h3>{category.title}</h3>
-
-        <p>{category.description}</p>
-
-        <div class="category-bottom-row">
-          <span
-            class:list={[
-              "category-status",
-              isAvailable ? "status-live" : "status-soon",
-            ]}
-          >
-            {isAvailable ? "Explore category" : "Coming soon"}
-          </span>
-
-          <span class="category-arrow">
-            {isAvailable ? "↗" : "—"}
-          </span>
-        </div>
-      </a>
-    );
-  })
-}
-      </div>
-    </div>
-  </section>
-
-  <section class="featured-section">
-    <div class="container">
-      <div class="featured-head">
-        <div>
-          <div class="section-kicker">Featured prompts</div>
-          <h2>Useful starting points.</h2>
-        </div>
-
-        <a href="/check/" class="builder-link">
-          Already have an answer? Review it with CHECK ↗
-        </a>
-      </div>
-
-      <div class="prompt-list" id="promptList">
-        {
-          featuredPrompts.map((prompt, index) => (
-            <article
-              class="prompt-row"
-              data-search={`${prompt.title} ${prompt.category} ${prompt.description}`.toLowerCase()}
-            >
-              <div class="prompt-index">
-                {String(index + 1).padStart(2, "0")}
-              </div>
-
-              <div class="prompt-info">
-                <span>{prompt.category}</span>
-                <h3>{prompt.title}</h3>
-                <p>{prompt.description}</p>
-              </div>
-
-              <div class="prompt-action">
-                {
-                  prompt.href !== "#" ? (
-                    <a href={prompt.href}>View prompt ↗</a>
-                  ) : (
-                    <span>Coming soon</span>
-                  )
-                }
-              </div>
-            </article>
+          allCategories.map((category) => (
+            <a class="category-tile" href={category.href}>
+              <span class="category-tile__count">{category.count}</span>
+              <h3 class="category-tile__title">{category.title}</h3>
+              <p class="category-tile__description">{category.description}</p>
+            </a>
           ))
         }
-
-        <div id="noResults" class="no-results hidden">
-          No matching prompts found.
-        </div>
       </div>
     </div>
   </section>
@@ -421,252 +415,174 @@ const featuredPrompts = [
 </BaseLayout>
 
 <script>
-  const searchInput =
-    document.querySelector("#promptSearch");
+  /*
+   * Prompt library filtering.
+   *
+   * Every card is already in the HTML; this only toggles `hidden`. The
+   * haystack and style membership are baked into data attributes at build
+   * time from promptDiscovery.ts, so the client never re-derives which
+   * prompt belongs to which style and cannot drift from the data layer.
+   *
+   * The server pre-filters the statically-built HTML for a crawler that
+   * follows ?q=; a live visitor's URL is read here so the filter matches
+   * exactly what the address bar shows.
+   */
+  const grid = document.querySelector("#promptGrid");
+  const cells = grid ? [...grid.querySelectorAll("[data-prompt-cell]")] : [];
+  const searchInput = document.querySelector("#promptSearch");
+  const categorySelect = document.querySelector("#promptCategory");
+  const styleSelect = document.querySelector("#promptStyle");
+  const resetButton = document.querySelector("#promptReset");
+  const emptyResetButton = document.querySelector("#promptEmptyReset");
+  const countEl = document.querySelector("#promptCount");
+  const emptyEl = document.querySelector("#promptEmpty");
+  const emptyTermEl = document.querySelector("#promptEmptyTerm");
+  const appliedEl = document.querySelector("#promptApplied");
+  const resultsSection = document.querySelector("#promptResultsSection");
 
-  const categorySelect =
-    document.querySelector("#promptCategory");
+  if (
+    searchInput instanceof HTMLInputElement &&
+    categorySelect instanceof HTMLSelectElement &&
+    styleSelect instanceof HTMLSelectElement
+  ) {
+    const allCount = cells.length;
+    const normalize = (value) => value.toLowerCase().trim().replace(/\s+/g, " ");
 
-  const resetButton =
-    document.querySelector("#searchReset");
+    const renderApplied = (words) => {
+      if (!appliedEl) return;
 
-  const searchSection =
-    document.querySelector("#globalSearchResults");
+      appliedEl
+        .querySelectorAll("[data-applied-chip]")
+        .forEach((chip) => chip.remove());
 
-  const resultRows =
-    document.querySelectorAll(".global-result-row");
+      const active = [];
+      if (words.length > 0) active.push(`“${words.join(" ")}”`);
+      if (categorySelect.value) active.push(categorySelect.value);
+      if (styleSelect.value) active.push(styleSelect.value);
 
-  const resultsCount =
-    document.querySelector("#searchResultsCount");
+      appliedEl.hidden = active.length === 0;
 
-  const noResults =
-    document.querySelector("#globalNoResults");
-
-  function normalizeSearchText(value) {
-    return value
-      .toLowerCase()
-      .trim()
-      .replace(/\s+/g, " ");
-  }
-
-  function escapeRegExp(value) {
-    return value.replace(
-      /[.*+?^${}()|[\]\\]/g,
-      "\\$&"
-    );
-  }
-
-  function escapeHTML(value) {
-    return value
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#039;");
-  }
-
-  function clearHighlights() {
-    document
-      .querySelectorAll(".search-highlight-target")
-      .forEach((element) => {
-        if (!(element instanceof HTMLElement)) return;
-
-        const original =
-          element.dataset.original || "";
-
-        element.textContent = original;
+      active.forEach((label) => {
+        const chip = document.createElement("span");
+        chip.className = "prompt-search__chip";
+        chip.dataset.appliedChip = "";
+        chip.textContent = label;
+        appliedEl.append(chip);
       });
-  }
-
-  function highlightMatches(words) {
-    document
-      .querySelectorAll(".search-highlight-target")
-      .forEach((element) => {
-        if (!(element instanceof HTMLElement)) return;
-
-        const original =
-          element.dataset.original || "";
-
-        let highlighted =
-          escapeHTML(original);
-
-        words.forEach((word) => {
-          if (!word) return;
-
-          const safeWord =
-            escapeRegExp(word);
-
-          const regex =
-            new RegExp(`(${safeWord})`, "gi");
-
-          highlighted =
-            highlighted.replace(
-              regex,
-              "<mark>$1</mark>"
-            );
-        });
-
-        element.innerHTML = highlighted;
-      });
-  }
-
-  function runGlobalSearch() {
-    if (!(searchInput instanceof HTMLInputElement)) {
-      return;
-    }
-
-    if (!(categorySelect instanceof HTMLSelectElement)) {
-      return;
-    }
-
-    if (!(searchSection instanceof HTMLElement)) {
-      return;
-    }
-
-    const searchTerm =
-      normalizeSearchText(searchInput.value);
-
-    const selectedCategory =
-      normalizeSearchText(categorySelect.value);
-
-    const categoryIsFiltered =
-      selectedCategory !== "all";
-
-    clearHighlights();
+    };
 
     /*
-      Hide results only when:
-      - search box is empty
-      - AND All Categories is selected
-    */
-    if (
-      searchTerm === "" &&
-      !categoryIsFiltered
-    ) {
-      searchSection.classList.add("hidden");
+     * Keep the URL shareable without adding a history entry per keystroke and
+     * without a page reload, so results stay crawlable and back/forward works.
+     */
+    const syncUrl = () => {
+      const next = new URLSearchParams();
+      const term = searchInput.value.trim();
+      if (term) next.set("q", term);
+      if (categorySelect.value) next.set("category", categorySelect.value);
+      if (styleSelect.value) next.set("style", styleSelect.value);
 
-      resultRows.forEach((row) => {
-        row.classList.remove("hidden");
+      const search = next.toString();
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${search ? `?${search}` : ""}`,
+      );
+    };
+
+    const filter = () => {
+      const words = normalize(searchInput.value).split(" ").filter(Boolean);
+      const category = categorySelect.value;
+      const style = styleSelect.value;
+
+      let visible = 0;
+
+      cells.forEach((cell) => {
+        const haystack = normalize(cell.dataset.promptHaystack ?? "");
+        const styles = (cell.dataset.promptStyles ?? "").split(" ");
+
+        const matchesSearch =
+          words.length === 0 || words.every((word) => haystack.includes(word));
+        const matchesCategory =
+          category === "" || cell.dataset.promptCategory === category;
+        const matchesStyle = style === "" || styles.includes(style);
+
+        const show = matchesSearch && matchesCategory && matchesStyle;
+        cell.hidden = !show;
+        if (show) visible += 1;
       });
 
-      return;
-    }
-
-    searchSection.classList.remove("hidden");
-
-    const words = searchTerm
-      .split(" ")
-      .filter(Boolean);
-
-    let visibleCount = 0;
-
-    resultRows.forEach((row) => {
-      if (!(row instanceof HTMLElement)) {
-        return;
+      if (countEl) {
+        countEl.innerHTML = `Showing <strong>${visible}</strong> of ${allCount} prompts.`;
       }
-
-      const searchData =
-        normalizeSearchText(
-          row.dataset.search || ""
-        );
-
-      const rowCategory =
-        normalizeSearchText(
-          row.dataset.category || ""
-        );
-
-      const matchesSearch =
-        words.length === 0 ||
-        words.every((word) =>
-          searchData.includes(word)
-        );
-
-      const matchesCategory =
-        !categoryIsFiltered ||
-        rowCategory === selectedCategory;
-
-      const isMatch =
-        matchesSearch && matchesCategory;
-
-      row.classList.toggle(
-        "hidden",
-        !isMatch
-      );
-
-      if (isMatch) {
-        visibleCount++;
+      if (emptyEl) emptyEl.hidden = visible !== 0;
+      if (emptyTermEl) {
+        emptyTermEl.textContent = words.length > 0 ? `“${words.join(" ")}”` : "";
       }
-    });
+      if (resultsSection) resultsSection.hidden = visible === 0;
 
-    if (words.length > 0) {
-      highlightMatches(words);
-    }
+      renderApplied(words);
+      syncUrl();
+    };
 
-    if (resultsCount instanceof HTMLElement) {
-      resultsCount.textContent =
-        `${visibleCount} ${
-          visibleCount === 1
-            ? "result"
-            : "results"
-        }`;
-    }
+    let frame = 0;
+    const scheduleFilter = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(filter);
+    };
 
-    if (noResults instanceof HTMLElement) {
-      noResults.classList.toggle(
-        "hidden",
-        visibleCount !== 0
-      );
-    }
-  }
+    searchInput.addEventListener("input", scheduleFilter);
+    categorySelect.addEventListener("change", filter);
+    styleSelect.addEventListener("change", filter);
 
-  searchInput?.addEventListener(
-    "input",
-    runGlobalSearch
-  );
-
-  categorySelect?.addEventListener(
-    "change",
-    runGlobalSearch
-  );  
-
-  resetButton?.addEventListener(
-  "click",
-  () => {
-    if (searchInput instanceof HTMLInputElement) {
+    const reset = () => {
       searchInput.value = "";
-    }
+      categorySelect.value = "";
+      styleSelect.value = "";
+      filter();
+      searchInput.focus();
+    };
 
-    if (categorySelect instanceof HTMLSelectElement) {
-      categorySelect.value = "all";
-    }
+    resetButton?.addEventListener("click", reset);
+    emptyResetButton?.addEventListener("click", reset);
 
-    clearHighlights();
+    /*
+     * The form submits normally with JavaScript disabled. With it enabled we
+     * filter in place so the visitor never leaves the page.
+     */
+    document
+      .querySelector("#promptFilterForm")
+      ?.addEventListener("submit", (event) => {
+        event.preventDefault();
+        filter();
+      });
 
-    resultRows.forEach((row) => {
-      row.classList.remove("hidden");
+    /* Back/forward restores whatever the URL says. */
+    window.addEventListener("popstate", () => {
+      const next = new URLSearchParams(window.location.search);
+      searchInput.value = next.get("q") ?? "";
+      categorySelect.value = next.get("category") ?? "";
+      styleSelect.value = next.get("style") ?? "";
+      filter();
     });
 
-    if (searchSection instanceof HTMLElement) {
-      searchSection.classList.add("hidden");
-    }
+    /*
+     * Seed the controls from the URL. The static HTML was already filtered
+     * with the same rules, so this normally changes nothing; it keeps a
+     * client-side navigation into /prompts/?q=... consistent.
+     */
+    const params = new URLSearchParams(window.location.search);
+    searchInput.value = params.get("q") ?? "";
 
-    if (noResults instanceof HTMLElement) {
-      noResults.classList.add("hidden");
-    }
+    const seedSelect = (select, value) => {
+      if (value && [...select.options].some((option) => option.value === value)) {
+        select.value = value;
+      }
+    };
 
-    searchInput?.focus();
+    seedSelect(categorySelect, params.get("category") ?? "");
+    seedSelect(styleSelect, params.get("style") ?? "");
+
+    filter();
   }
-);
-</script>
-
-
-
-
-
-<script>
-  document.querySelectorAll(".category-card-disabled").forEach((card) => {
-    card.addEventListener("click", (event) => {
-      event.preventDefault();
-    });
-  });
 </script>

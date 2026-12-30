@@ -1,6 +1,9 @@
 ---
 import BaseLayout from "../../../layouts/BaseLayout.astro";
-import PromptPage from "../../../components/PromptPage.astro";
+import PromptVisualPage from "../../../components/PromptVisualPage.astro";
+
+const pageDescription =
+  "Create platform-specific AI image prompts for professional social media graphics, posts, Reel covers, promotional visuals and branded content.";
 
 const masterPrompt = `Act as an expert AI visual director, social media designer and image-generation prompt specialist.
 
@@ -693,37 +696,17 @@ const tips = [
 
 <BaseLayout
   title="Social Media Visual Prompt | KRIYANO"
-  description="Create platform-specific AI image prompts for professional social media graphics, posts, Reel covers, promotional visuals and branded content."
+  description={pageDescription}
+  themeColor="#101827"
+  accent="prompt"
 >
-  <PromptPage
-    category="IMAGE GENERATION"
+  <PromptVisualPage
+    href="/prompts/social-media-visual/"
+    category="Image Generation"
     title="Social Media Visual"
     accentTitle="Prompt."
-    description="Create platform-ready AI visuals with stronger composition, mobile readability, safe zones, branding and message hierarchy."
-    meta={[
-      "Free prompt",
-      "Social media",
-      "AI image design",
-    ]}
-    bestFor={[
-      "LinkedIn graphics",
-      "Facebook posts",
-      "Instagram content",
-      "Reel covers",
-      "Promotional visuals",
-      "Branded content",
-    ]}
+    description={pageDescription}
     masterPrompt={masterPrompt}
-    introTitle="Design for the feed, not just the image generator."
-    introDescription="Turn your message into a platform-specific visual concept with intentional composition, safe margins, text hierarchy and mobile-first readability."
-    steps={steps}
-    exampleTitle="Turn a business tool into a LinkedIn-ready promotional visual."
-    example={example}
-    tipsTitle="Create social visuals people can understand at a glance."
-    tips={tips}
-    sidebarTitle="Need more control over the full image?"
-    sidebarDescription="Use KRIYANO's AI Image Prompt Builder when you need broader control over subject, camera, lighting, environment and visual style without focusing specifically on social media layout."
-    warningTitle="Good artwork can still fail in the feed"
-    warningText="A visually impressive image may perform poorly if the subject is too small, the text is unreadable or important elements are cropped by the platform interface. Always review the final image at realistic mobile size before publishing."
+    introDescription="A feed image is read in a fraction of a second, so hierarchy, safe margins and mobile readability matter more than detail. This prompt sets those rules and works from your own photo."
   />
 </BaseLayout>

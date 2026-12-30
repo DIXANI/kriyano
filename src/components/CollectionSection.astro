@@ -1,0 +1,90 @@
+---
+import PromptCard from "./PromptCard.astro";
+import type { VisualPrompt } from "../data/promptDiscovery";
+
+/**
+ * CollectionSection - a titled section containing a grid of prompt cards.
+ *
+ * Used for the homepage's featured, video, advertising, creator and latest
+ * sections. The grid is plain CSS Grid so it reflows without JavaScript and
+ * every card is in the initial HTML.
+ */
+interface Props {
+  kicker?: string;
+  title: string;
+  /** Word in `title` to render in the accent colour. */
+  accent?: string;
+  description?: string;
+  prompts: VisualPrompt[];
+  /** Link shown at the section header. */
+  href?: string;
+  linkLabel?: string;
+  /** Cards per row on wide screens; small collections use 3, large use 4. */
+  columns?: 3 | 4;
+  /** Grid cell width for cards in this section. */
+  cardWidth?: "default" | "wide";
+  /** Section id for in-page anchors. */
+  id?: string;
+}
+
+const {
+  kicker,
+  title,
+  accent,
+  description,
+  prompts,
+  href,
+  linkLabel = "Browse all",
+  columns = 4,
+  cardWidth = "default",
+  id,
+} = Astro.props;
+
+// Split the title so the accent word can be styled without innerHTML.
+const [beforeAccent, afterAccent] = accent
+  ? [title.slice(0, title.indexOf(accent)), title.slice(title.indexOf(accent) + accent.length)]
+  : [title, ""];
+---
+
+<section class="collection" id={id}>
+  <div class="container">
+    <header class="collection__header">
+      <div class="collection__heading">
+        {kicker && <p class="collection__kicker">{kicker}</p>}
+        <h2 class="collection__title">
+          {beforeAccent}{accent && <span class="collection__accent">{accent}</span>}{afterAccent}
+        </h2>
+        {description && <p class="collection__description">{description}</p>}
+      </div>
+
+      {
+        href && (
+          <a class="collection__link" href={href}>
+            {linkLabel}
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+          </a>
+        )
+      }
+    </header>
+
+    <div class={`collection__grid collection__grid--${columns}`}>
+      {
+        prompts.map((prompt) => (
+          <PromptCard prompt={prompt} width={cardWidth} />
+        ))
+      }
+    </div>
+  </div>
+</section>

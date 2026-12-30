@@ -1,6 +1,9 @@
 ---
 import BaseLayout from "../../../layouts/BaseLayout.astro";
-import PromptPage from "../../../components/PromptPage.astro";
+import PromptVisualPage from "../../../components/PromptVisualPage.astro";
+
+const pageDescription =
+  "Create AI image prompts that preserve the same character identity across different scenes, poses, outfits, expressions and camera angles.";
 
 const masterPrompt = `Act as an expert AI image prompt designer specializing in character consistency across multiple generated images.
 
@@ -749,37 +752,17 @@ const tips = [
 
 <BaseLayout
   title="Character Consistency Prompt | KRIYANO"
-  description="Create AI image prompts that preserve the same character identity across different scenes, poses, outfits, expressions and camera angles."
+  description={pageDescription}
+  themeColor="#101827"
+  accent="prompt"
 >
-  <PromptPage
-    category="IMAGE GENERATION"
+  <PromptVisualPage
+    href="/prompts/character-consistency/"
+    category="Image Generation"
     title="Character Consistency"
     accentTitle="Prompt."
-    description="Keep the same AI character recognizable across multiple images while changing scenes, poses, expressions, outfits and camera angles."
-    meta={[
-      "Free prompt",
-      "AI characters",
-      "Image consistency",
-    ]}
-    bestFor={[
-      "AI creators",
-      "Brand characters",
-      "Social media series",
-      "Recipe creators",
-      "Marketing campaigns",
-      "Sequential images",
-    ]}
+    description={pageDescription}
     masterPrompt={masterPrompt}
-    introTitle="Change the scene without accidentally changing the person."
-    introDescription="Lock the character's identity-defining features separately from pose, expression, clothing and environment so each new generation stays visually connected to the original."
-    steps={steps}
-    exampleTitle="Keep the same creator recognizable in a new food scene."
-    example={example}
-    tipsTitle="Build stronger identity continuity across generations."
-    tips={tips}
-    sidebarTitle="Building the full image prompt?"
-    sidebarDescription="Use KRIYANO's AI Image Prompt Builder when you need to design the complete composition, lighting, camera, subject and visual style rather than focusing primarily on character identity."
-    warningTitle="Prompting alone cannot guarantee identical faces"
-    warningText="Image models can still introduce identity drift between generations. For important character series, use the same reference image whenever the platform supports it and visually verify facial features before publishing."
+    introDescription="Identity has to be locked separately from pose, expression, clothing and environment, or each new generation drifts a little further from the person you started with. This prompt separates those instructions so your own photo stays recognisable."
   />
 </BaseLayout>

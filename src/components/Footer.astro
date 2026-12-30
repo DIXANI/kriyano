@@ -1,5 +1,152 @@
 ---
-const year=new Date().getFullYear();
+/*
+ * Footer - prompt-first link columns.
+ *
+ * Every tool route that scripts/validate-site.mjs requires to appear in the
+ * sitemap still has a footer link, and the consent button keeps its
+ * `data-consent-open` hook that ConsentBanner.astro listens for.
+ */
+const year = new Date().getFullYear();
+
+const columns = [
+  {
+    label: "Image prompts",
+    links: [
+      { href: "/prompts/image-generation/", text: "AI image prompts" },
+      { href: "/prompts/product-photography/", text: "Product photography" },
+      { href: "/prompts/food-photography/", text: "Food photography" },
+      { href: "/prompts/character-consistency/", text: "Character consistency" },
+      { href: "/prompts/advertising-creative/", text: "Advertising creative" },
+    ],
+  },
+  {
+    label: "Video & creator",
+    links: [
+      { href: "/prompts/video-generation/", text: "AI video prompts" },
+      { href: "/prompts/cinematic-camera-motion/", text: "Cinematic camera motion" },
+      { href: "/prompts/text-to-video/", text: "Text to video" },
+      { href: "/prompts/creators/", text: "Prompts for creators" },
+      { href: "/prompts/marketing/", text: "Marketing prompts" },
+    ],
+  },
+  {
+    label: "Tools",
+    links: [
+      { href: "/tools/", text: "All tools" },
+      { href: "/tools/prompt-builder/", text: "AI Prompt Builder" },
+      { href: "/tools/uuid-generator/", text: "UUID Generator" },
+      { href: "/tools/jwt-decoder/", text: "JWT Decoder" },
+      { href: "/tools/sql-formatter/", text: "SQL Formatter" },
+    ],
+  },
+  {
+    label: "Guides",
+    links: [
+      { href: "/learn/", text: "AI guides archive" },
+      { href: "/learn/prompting-fundamentals/anatomy-of-a-good-prompt/", text: "Anatomy of a prompt" },
+      { href: "/learn/better-ai-systems/creating-prompt-templates/", text: "Prompt templates" },
+      { href: "/check/", text: "AI output checker" },
+      { href: "/tools/url-parser/", text: "URL Parser" },
+    ],
+  },
+];
 ---
-<footer><div class="container footer-new"><div><a href="/" class="footer-brand">KRIYANO</a><p class="footer-tagline">Fast developer, web and data utilities.</p><p class="footer-copy">© {year} KRIYANO</p></div><nav aria-label="Technical tools"><strong>Tools</strong><a href="/tools/">All tools</a><a href="/tools/uuid-generator/">UUID Generator</a><a href="/tools/jwt-decoder/">JWT Decoder</a><a href="/tools/sql-formatter/">SQL Formatter</a></nav><nav aria-label="Resources"><strong>More</strong><a href="/tools/url-parser/">URL Parser</a><a href="/tools/yaml-validator/">YAML Validator</a><a href="/prompts/">Legacy Prompt Library</a><a href="/learn/">AI Guides Archive</a></nav><nav aria-label="About and policies"><strong>KRIYANO</strong><a href="/about/">About</a><a href="/contact/">Contact / suggest a tool</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><button type="button" class="footer-consent" data-consent-open>Cookie settings</button></nav></div></footer>
-<style>.footer-new{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:36px}.footer-tagline{margin:12px 0}.footer-new nav{display:flex;flex-direction:column;gap:10px;font-size:.85rem}.footer-new nav strong{margin-bottom:5px}.footer-new nav a{color:var(--muted)}.footer-new nav a:hover{color:var(--lime)}.footer-consent{align-self:flex-start;padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:.85rem;text-align:left;cursor:pointer}.footer-consent:hover{color:var(--lime)}@media(max-width:760px){.footer-new{grid-template-columns:repeat(2,minmax(0,1fr));gap:30px}}@media(max-width:420px){.footer-new{grid-template-columns:1fr 1fr}.footer-new>div{grid-column:1/-1}}</style>
+
+<footer>
+  <div class="container footer-new">
+    <div>
+      <a href="/" class="footer-brand">KRIYANO</a>
+      <p class="footer-tagline">
+        Practical AI prompt templates for images, video and content - plus
+        free browser-based tools and guides.
+      </p>
+      <p class="footer-copy">© {year} KRIYANO</p>
+    </div>
+
+    {
+      columns.map((column) => (
+        <nav aria-label={column.label}>
+          <strong>{column.label}</strong>
+          {column.links.map((link) => (
+            <a href={link.href}>{link.text}</a>
+          ))}
+        </nav>
+      ))
+    }
+
+    <nav aria-label="About and policies">
+      <strong>KRIYANO</strong>
+      <a href="/about/">About</a>
+      <a href="/contact/">Contact / suggest a prompt</a>
+      <a href="/privacy/">Privacy</a>
+      <a href="/terms/">Terms</a>
+      <button type="button" class="footer-consent" data-consent-open>
+        Cookie settings
+      </button>
+    </nav>
+  </div>
+</footer>
+<style>
+  .footer-new {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr 1fr 1fr 1fr 1fr;
+    gap: 32px;
+  }
+  .footer-tagline {
+    margin: 12px 0;
+    max-width: 300px;
+    line-height: 1.65;
+  }
+  .footer-new nav {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 0.85rem;
+  }
+  .footer-new nav strong {
+    margin-bottom: 5px;
+  }
+  .footer-new nav a {
+    color: var(--muted);
+  }
+  .footer-new nav a:hover {
+    color: var(--lime);
+  }
+  .footer-consent {
+    align-self: flex-start;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.85rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .footer-consent:hover {
+    color: var(--lime);
+  }
+  @media (max-width: 1000px) {
+    .footer-new {
+      grid-template-columns: 1.4fr 1fr 1fr 1fr;
+    }
+    .footer-new > div {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (max-width: 760px) {
+    .footer-new {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 30px;
+    }
+    .footer-new > div {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (max-width: 520px) {
+    .footer-new {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>
+

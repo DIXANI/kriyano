@@ -1,0 +1,54 @@
+---
+/**
+ * Breadcrumbs - visible trail plus matching BreadcrumbList JSON-LD.
+ *
+ * The structured data is generated from the same array that renders the
+ * visible trail, so the markup Google reads always matches what a visitor
+ * sees. Do not use this component to emit a trail that is not displayed.
+ */
+export interface Crumb {
+  label: string;
+  href: string;
+}
+
+interface Props {
+  crumbs: Crumb[];
+  /** Visual treatment: "light" on white surfaces, "dark" on navy surfaces. */
+  tone?: "light" | "dark";
+}
+
+const { crumbs, tone = "light" } = Astro.props;
+
+const schema = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: crumbs.map((crumb, index) => ({
+    "@type": "ListItem",
+    position: index + 1,
+    name: crumb.label,
+    item: new URL(crumb.href, Astro.site ?? "https://kriyano.com").href,
+  })),
+};
+---
+
+<nav class={`breadcrumbs breadcrumbs--${tone}`} aria-label="Breadcrumb">
+  <ol class="breadcrumbs__list">
+    {
+      crumbs.map((crumb, index) => (
+        <li class="breadcrumbs__item">
+          {index < crumbs.length - 1 ? (
+            <a class="breadcrumbs__link" href={crumb.href}>
+              {crumb.label}
+            </a>
+          ) : (
+            <span class="breadcrumbs__current" aria-current="page">
+              {crumb.label}
+            </span>
+          )}
+        </li>
+      ))
+    }
+  </ol>
+</nav>
+
+<script type="application/ld+json" set:html={JSON.stringify(schema)} />

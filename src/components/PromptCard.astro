@@ -1,0 +1,97 @@
+---
+import PromptArt from "./PromptArt.astro";
+import type { VisualPrompt } from "../data/promptDiscovery";
+
+/**
+ * PromptCard - the shared card used across the homepage grid, the /prompts/
+ * library and category hubs.
+ *
+ * Server-rendered so every prompt is present in the HTML: search engines and
+ * no-JavaScript visitors see the full library. Client-side filtering toggles
+ * the `hidden` attribute rather than building cards at runtime.
+ */
+interface Props {
+  prompt: VisualPrompt;
+  /** "default" for a standard grid tile, "wide" for a two-column feature. */
+  width?: "default" | "wide";
+  /** Optional short badge, e.g. the category label. */
+  badge?: string;
+  /** Optional secondary line, e.g. the prompt's hub name. */
+  meta?: string;
+}
+
+const { prompt, width = "default", badge, meta } = Astro.props;
+
+const altText = prompt.image
+  ? prompt.imageAlt ?? `${prompt.title} - reference image`
+  : `${prompt.title} prompt artwork`;
+
+// Search text kept on the element so filtering needs no lookup table in the
+// client script and cannot drift from the data.
+const searchText = `${prompt.title} ${prompt.category} ${
+  prompt.description
+} ${prompt.keywords ?? ""}`.toLowerCase();
+---
+
+<article
+  class={`prompt-card prompt-card--${width}`}
+  data-prompt-card
+  data-prompt-slug={prompt.slug}
+  data-prompt-category={prompt.category}
+  data-search={searchText}
+>
+  <a class="prompt-card__link" href={prompt.href}>
+    <div class="prompt-card__media">
+      <PromptArt
+        variant={prompt.artVariant}
+        hue={prompt.artHue}
+        label={prompt.artLabel}
+        image={prompt.image}
+        alt={altText}
+      />
+      <span class="prompt-card__scrim" aria-hidden="true"></span>
+      {badge && <span class="prompt-card__badge">{badge}</span>}
+      <span class="prompt-card__cta">
+        View prompt
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M5 12h14M13 6l6 6-6 6" />
+        </svg>
+      </span>
+    </div>
+
+    <div class="prompt-card__body">
+      {meta && <span class="prompt-card__meta">{meta}</span>}
+      <h3 class="prompt-card__title" data-prompt-title>{prompt.title}</h3>
+      <p class="prompt-card__description" data-prompt-description>
+        {prompt.description}
+      </p>
+      <span class="prompt-card__footer">
+        <span class="prompt-card__category">{prompt.category}</span>
+        <span class="prompt-card__arrow" aria-hidden="true">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </span>
+      </span>
+    </div>
+  </a>
+</article>

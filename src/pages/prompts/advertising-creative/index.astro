@@ -1,6 +1,9 @@
 ---
 import BaseLayout from "../../../layouts/BaseLayout.astro";
-import PromptPage from "../../../components/PromptPage.astro";
+import PromptVisualPage from "../../../components/PromptVisualPage.astro";
+
+const pageDescription =
+  "Create persuasive AI advertising creative prompts with clear offers, benefits, visual hooks, CTA hierarchy and protection against unsupported claims.";
 
 const masterPrompt = `Act as an expert advertising creative director, performance marketer, visual strategist and AI image-generation prompt specialist.
 
@@ -817,37 +820,17 @@ const tips = [
 
 <BaseLayout
   title="Advertising Creative Prompt | KRIYANO"
-  description="Create persuasive AI advertising creative prompts with clear offers, benefits, visual hooks, CTA hierarchy and protection against unsupported claims."
+  description={pageDescription}
+  themeColor="#101827"
+  accent="prompt"
 >
-  <PromptPage
-    category="IMAGE GENERATION"
+  <PromptVisualPage
+    href="/prompts/advertising-creative/"
+    category="Image Generation"
     title="Advertising Creative"
     accentTitle="Prompt."
-    description="Turn a real product, service or offer into a persuasive AI advertising visual without relying on fabricated claims, fake proof or misleading urgency."
-    meta={[
-      "Free prompt",
-      "Advertising",
-      "Creative strategy",
-    ]}
-    bestFor={[
-      "Product ads",
-      "Service ads",
-      "SaaS advertising",
-      "Lead generation",
-      "Promotional campaigns",
-      "Social ads",
-    ]}
+    description={pageDescription}
     masterPrompt={masterPrompt}
-    introTitle="Build the creative around the real reason to buy."
-    introDescription="Connect the audience problem, credible benefit, offer and CTA to one strong visual idea while protecting product accuracy and advertising credibility."
-    steps={steps}
-    exampleTitle="Advertise a free business tool without inventing performance claims."
-    example={example}
-    tipsTitle="Make the advertising stronger without making the claims bigger."
-    tips={tips}
-    sidebarTitle="Creating an organic social post instead?"
-    sidebarDescription="Use KRIYANO's Social Media Visual Prompt when the main goal is platform-ready organic content rather than a conversion-focused advertising creative."
-    warningTitle="AI can make unsupported claims look convincing"
-    warningText="Always verify prices, discounts, dates, product features, statistics, testimonials and performance claims before publishing or running paid advertising. A realistic-looking AI creative is not evidence that its claims are true."
+    introDescription="A strong ad connects one audience problem to one credible benefit, and the visual carries that idea before any copy is read. This prompt builds the composition around your real product or photo."
   />
 </BaseLayout>

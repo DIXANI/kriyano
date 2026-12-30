@@ -1,6 +1,9 @@
 ---
 import BaseLayout from "../../../layouts/BaseLayout.astro";
-import PromptPage from "../../../components/PromptPage.astro";
+import PromptVisualPage from "../../../components/PromptVisualPage.astro";
+
+const pageDescription =
+  "Create professional AI product photography prompts with structured instructions for composition, lighting, camera perspective, styling and product accuracy.";
 
 const masterPrompt = `Act as a professional commercial product photographer, art director and AI image prompt specialist.
 
@@ -145,37 +148,17 @@ const tips = [
 
 <BaseLayout
   title="AI Product Photography Prompt | KRIYANO"
-  description="Create professional AI product photography prompts with structured instructions for composition, lighting, camera perspective, styling and product accuracy."
+  description={pageDescription}
+  themeColor="#101827"
+  accent="prompt"
 >
-  <PromptPage
-    category="IMAGE GENERATION"
+  <PromptVisualPage
+    href="/prompts/product-photography/"
+    category="Image Generation"
     title="Product Photography"
     accentTitle="Prompt."
-    description="Build detailed commercial product-image prompts with better control over composition, lighting, styling and product accuracy."
-    meta={[
-      "Free prompt",
-      "Image generation",
-      "Commercial creative",
-    ]}
-    bestFor={[
-      "E-commerce products",
-      "Social media ads",
-      "Website hero images",
-      "Product launches",
-      "Marketplace visuals",
-      "Commercial concepts",
-    ]}
+    description={pageDescription}
     masterPrompt={masterPrompt}
-    introTitle="Describe the product. Direct the entire shot."
-    introDescription="Replace the bracketed sections with your product details and creative direction. Leave sections blank only when you genuinely want the image model to decide."
-    steps={steps}
-    exampleTitle="Turn a basic product idea into art direction."
-    example={example}
-    tipsTitle="Create stronger product images."
-    tips={tips}
-    sidebarTitle="Need a different image prompt?"
-    sidebarDescription="Use the KRIYANO Prompt Builder to structure a custom prompt around your subject, visual direction, audience and requirements."
-    warningTitle="Reference-image tip"
-    warningText="When exact product accuracy matters, provide a clear reference image and explicitly identify which physical details, packaging and branding must remain unchanged."
+    introDescription="A commercial product photograph is decided long before the shutter: light direction, surface, framing and negative space. This prompt writes all of that already, so you only need to describe the product."
   />
 </BaseLayout>

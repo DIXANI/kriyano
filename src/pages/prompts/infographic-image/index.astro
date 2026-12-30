@@ -1,6 +1,9 @@
 ---
 import BaseLayout from "../../../layouts/BaseLayout.astro";
-import PromptPage from "../../../components/PromptPage.astro";
+import PromptVisualPage from "../../../components/PromptVisualPage.astro";
+
+const pageDescription =
+  "Create accurate AI infographic prompts for business, education, data, processes, recipes and social media with stronger hierarchy and information accuracy.";
 
 const masterPrompt = `Act as an expert infographic designer, information architect, visual communicator and AI image-generation prompt specialist.
 
@@ -676,37 +679,17 @@ const tips = [
 
 <BaseLayout
   title="Infographic Image Prompt | KRIYANO"
-  description="Create accurate AI infographic prompts for business, education, data, processes, recipes and social media with stronger hierarchy and information accuracy."
+  description={pageDescription}
+  themeColor="#101827"
+  accent="prompt"
 >
-  <PromptPage
-    category="IMAGE GENERATION"
+  <PromptVisualPage
+    href="/prompts/infographic-image/"
+    category="Image Generation"
     title="Infographic Image"
     accentTitle="Prompt."
-    description="Turn facts, processes, data and educational content into structured infographic visuals without inventing numbers, charts or unsupported information."
-    meta={[
-      "Free prompt",
-      "Infographics",
-      "Visual communication",
-    ]}
-    bestFor={[
-      "Business infographics",
-      "Process guides",
-      "KPI visuals",
-      "Educational graphics",
-      "Recipe infographics",
-      "Social media cards",
-    ]}
+    description={pageDescription}
     masterPrompt={masterPrompt}
-    introTitle="Make complex information easier to understand, not just prettier."
-    introDescription="Choose the right visual structure, control text density, protect facts and numbers, and create a layout that remains useful at realistic viewing size."
-    steps={steps}
-    exampleTitle="Turn an inventory investigation process into a professional infographic."
-    example={example}
-    tipsTitle="Design for understanding first."
-    tips={tips}
-    sidebarTitle="Need a social promotional graphic?"
-    sidebarDescription="Use KRIYANO's Social Media Visual Prompt for branded feed graphics, or Advertising Creative Prompt when the visual is specifically intended to support a paid campaign."
-    warningTitle="AI-generated text and numbers still need verification"
-    warningText="For any infographic containing important names, measurements, statistics, dates, instructions or technical wording, verify every visible detail before publishing. Adding final typography manually is often the safest workflow."
+    introDescription="An infographic succeeds or fails on structure: what is grouped, what is emphasised and what is left out. This prompt controls the hierarchy and text density, then works from the image you supply."
   />
 </BaseLayout>

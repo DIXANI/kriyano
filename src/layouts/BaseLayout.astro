@@ -10,6 +10,18 @@ interface Props {
   image?: string;
   noindex?: boolean;
   schema?: Record<string, unknown> | Record<string, unknown>[];
+  /**
+   * Browser UI colour for this page. Prompt discovery pages use the light
+   * navy so mobile browser chrome matches the white/navy prompt palette;
+   * every other page keeps the existing dark green.
+   */
+  themeColor?: string;
+  /**
+   * "prompt" applies the white/navy prompt design system to the page body.
+   * Omitted (the default) keeps the existing dark green theme, so only pages
+   * that opt in are affected.
+   */
+  accent?: "prompt";
 }
 
 const {
@@ -18,6 +30,8 @@ const {
   image,
   noindex = false,
   schema,
+  themeColor = "#07110d",
+  accent,
 } = Astro.props;
 
 const siteUrl = Astro.site ?? new URL(Astro.url.origin);
@@ -29,6 +43,10 @@ const defaultImage = Astro.url.pathname.startsWith("/learn/")
 
 const socialImagePath = image ?? defaultImage;
 const socialImageUrl = new URL(socialImagePath, siteUrl).toString();
+
+// Class applied to <body> for the prompt discovery palette. Kept as a
+// separate value so the theme can grow without touching this layout again.
+const bodyClass = accent === "prompt" ? "theme-prompt" : "";
 
 /*
  * Real intrinsic dimensions of the shipped social images (verified from the
@@ -83,7 +101,7 @@ const socialImageAlt = `${title} — KRIYANO`;
     <meta name="twitter:image" content={socialImageUrl} />
     <meta name="twitter:image:alt" content={socialImageAlt} />
 
-    <meta name="theme-color" content="#07110d" />
+    <meta name="theme-color" content={themeColor} />
 
     <meta name="generator" content={Astro.generator} />
 
@@ -127,7 +145,7 @@ const socialImageAlt = `${title} — KRIYANO`;
             url: "https://kriyano.com/",
             name: "KRIYANO",
             description:
-              "Free developer, web, data and text utilities that run quickly in your browser.",
+              "Practical AI prompt templates for images, video and content creators, plus free browser-based tools and guides.",
             publisher: {
               "@id": "https://kriyano.com/#organization",
             },
@@ -147,7 +165,7 @@ const socialImageAlt = `${title} — KRIYANO`;
 
   </head>
 
-  <body>
+  <body class={bodyClass}>
     <a href="#main-content" class="skip-link">Skip to content</a>
     <Header />
 

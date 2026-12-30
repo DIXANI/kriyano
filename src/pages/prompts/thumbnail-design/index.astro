@@ -1,6 +1,9 @@
 ---
 import BaseLayout from "../../../layouts/BaseLayout.astro";
-import PromptPage from "../../../components/PromptPage.astro";
+import PromptVisualPage from "../../../components/PromptVisualPage.astro";
+
+const pageDescription =
+  "Create high-impact AI thumbnail and cover prompts with stronger mobile readability, focal-point hierarchy, safe zones and truthful visual hooks.";
 
 const masterPrompt = `Act as an expert thumbnail designer, visual storyteller, audience-attention strategist and AI image-generation prompt specialist.
 
@@ -761,37 +764,17 @@ const tips = [
 
 <BaseLayout
   title="Thumbnail Design Prompt | KRIYANO"
-  description="Create high-impact AI thumbnail and cover prompts with stronger mobile readability, focal-point hierarchy, safe zones and truthful visual hooks."
+  description={pageDescription}
+  themeColor="#101827"
+  accent="prompt"
 >
-  <PromptPage
-    category="IMAGE GENERATION"
+  <PromptVisualPage
+    href="/prompts/thumbnail-design/"
+    category="Image Generation"
     title="Thumbnail Design"
     accentTitle="Prompt."
-    description="Create stronger video thumbnails and Reel covers with clear focal points, mobile-first readability, platform-safe composition and truthful visual hooks."
-    meta={[
-      "Free prompt",
-      "Thumbnail design",
-      "Video covers",
-    ]}
-    bestFor={[
-      "YouTube thumbnails",
-      "Facebook Reels",
-      "YouTube Shorts",
-      "Recipe covers",
-      "Creator content",
-      "Tutorial videos",
-    ]}
+    description={pageDescription}
     masterPrompt={masterPrompt}
-    introTitle="Make the content understandable before the viewer reads the title."
-    introDescription="Build the thumbnail around one strong visual promise using subject scale, expression, contrast, limited text and platform-aware safe zones."
-    steps={steps}
-    exampleTitle="Turn a recipe result into a strong vertical Reel cover."
-    example={example}
-    tipsTitle="Create attention without falling into generic clickbait."
-    tips={tips}
-    sidebarTitle="Creating a regular social graphic?"
-    sidebarDescription="Use KRIYANO's Social Media Visual Prompt when the image is primarily a feed post, announcement, educational visual or branded graphic rather than a video thumbnail."
-    warningTitle="High click-through does not justify misleading imagery"
-    warningText="The thumbnail should create interest while accurately representing the content. Verify any visible result, number, comparison, product feature or transformation before publishing."
+    introDescription="A thumbnail is judged at a fraction of its final size, so the subject, contrast and text space have to be decided before it is generated. This prompt writes those decisions already; you supply the topic."
   />
 </BaseLayout>
