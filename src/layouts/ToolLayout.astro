@@ -6,6 +6,10 @@ interface Props { title: string; description: string; category: string; }
 const { title, description, category } = Astro.props;
 const guide = getToolGuide(Astro.url.pathname);
 const relatedTools: Record<string, { name: string; href: string }[]> = {
+  'text-diff': [{name:'JSON Formatter & Validator',href:'/tools/json-formatter/'},{name:'Spreadsheet List Cleaner',href:'/tools/list-cleaner/'},{name:'Regex Tester',href:'/tools/regex-tester/'}],
+  'regex-tester': [{name:'Text Diff Checker',href:'/tools/text-diff/'},{name:'URL Encoder',href:'/tools/url-encoder/'},{name:'Query String Parser',href:'/tools/query-string-parser/'}],
+  'password-generator': [{name:'SHA-256 Generator',href:'/tools/sha-256-generator/'},{name:'UUID Generator',href:'/tools/uuid-generator/'},{name:'JWT Decoder',href:'/tools/jwt-decoder/'}],
+  'utm-builder': [{name:'URL Parser',href:'/tools/url-parser/'},{name:'Query String Parser',href:'/tools/query-string-parser/'},{name:'URL Encoder',href:'/tools/url-encoder/'}],
   'uuid-generator': [{name:'SHA-256 Generator',href:'/tools/sha-256-generator/'},{name:'Timestamp Converter',href:'/tools/timestamp-converter/'}],
   'json-minifier': [{name:'JSON Formatter & Validator',href:'/tools/json-formatter/'},{name:'JSON ↔ YAML Converter',href:'/tools/json-yaml-converter/'},{name:'YAML Validator',href:'/tools/yaml-validator/'}],
   'json-formatter': [{name:'JSON Minifier',href:'/tools/json-minifier/'},{name:'JSON ↔ YAML Converter',href:'/tools/json-yaml-converter/'},{name:'CSV to JSON Converter',href:'/tools/csv-to-json/'}],
@@ -16,14 +20,14 @@ const relatedTools: Record<string, { name: string; href: string }[]> = {
   'xml-formatter': [{name:'JSON Minifier',href:'/tools/json-minifier/'},{name:'SQL Formatter',href:'/tools/sql-formatter/'}],
   'jwt-decoder': [{name:'Base64 Encoder & Decoder',href:'/tools/base64-encoder/'},{name:'SHA-256 Generator',href:'/tools/sha-256-generator/'}],
   'base64-encoder': [{name:'JWT Decoder',href:'/tools/jwt-decoder/'},{name:'URL Encoder',href:'/tools/url-encoder/'}],
-  'url-parser': [{name:'Query String Parser',href:'/tools/query-string-parser/'},{name:'URL Encoder',href:'/tools/url-encoder/'}],
+  'url-parser': [{name:'Query String Parser',href:'/tools/query-string-parser/'},{name:'URL Encoder',href:'/tools/url-encoder/'},{name:'UTM Link Builder',href:'/tools/utm-builder/'}],
   'query-string-parser': [{name:'URL Parser',href:'/tools/url-parser/'},{name:'URL Encoder',href:'/tools/url-encoder/'}],
   'url-encoder': [{name:'URL Parser',href:'/tools/url-parser/'},{name:'Query String Parser',href:'/tools/query-string-parser/'}],
   'cron-expression-generator': [{name:'Timestamp Converter',href:'/tools/timestamp-converter/'},{name:'UUID Generator',href:'/tools/uuid-generator/'}],
   'timestamp-converter': [{name:'Cron Expression Generator',href:'/tools/cron-expression-generator/'},{name:'UUID Generator',href:'/tools/uuid-generator/'}],
   'sha-256-generator': [{name:'UUID Generator',href:'/tools/uuid-generator/'},{name:'Base64 Encoder & Decoder',href:'/tools/base64-encoder/'}],
   'sql-formatter': [{name:'XML Formatter',href:'/tools/xml-formatter/'},{name:'JSON Minifier',href:'/tools/json-minifier/'}],
-  'list-cleaner': [{name:'CSV to JSON Converter',href:'/tools/csv-to-json/'},{name:'JSON to CSV Converter',href:'/tools/json-to-csv/'},{name:'JSON Minifier',href:'/tools/json-minifier/'},{name:'YAML Validator',href:'/tools/yaml-validator/'}],
+  'list-cleaner': [{name:'CSV to JSON Converter',href:'/tools/csv-to-json/'},{name:'JSON to CSV Converter',href:'/tools/json-to-csv/'},{name:'JSON Minifier',href:'/tools/json-minifier/'},{name:'YAML Validator',href:'/tools/yaml-validator/'},{name:'Text Diff Checker',href:'/tools/text-diff/'}],
  'margin-calculator': [{name:'Quotation Builder',href:'/tools/quotation-builder/'},{name:'Spreadsheet List Cleaner',href:'/tools/list-cleaner/'}],
 };
 const slug = Astro.url.pathname.split('/').filter(Boolean).at(-1) ?? '';

@@ -1,0 +1,186 @@
+---
+import ToolLayout from '../../../layouts/ToolLayout.astro';
+---
+
+<ToolLayout
+  title="Regex Tester"
+  description="Test JavaScript regular expressions against sample text. Inspect numbered and named captures, then preview a replacement before copying it."
+  category="Developer"
+>
+  <section class="kit-workspace">
+    <div class="kit-panel" id="controls">
+      <h2>JavaScript regex</h2>
+      <div class="kit-field">
+        <label for="pattern">Pattern without delimiters</label>
+        <input id="pattern" autocomplete="off" spellcheck="false" />
+      </div>
+      <div class="kit-options">
+        {['g global','i ignore case','m multiline','s dot all','u Unicode','y sticky'].map(flag =>
+          <label><input type="checkbox" name="flag" value={flag[0]} checked={flag[0]==='g'} /> {flag}</label>)}
+      </div>
+      <label for="sample">Test text</label>
+      <textarea id="sample" autocomplete="off" spellcheck="false"></textarea>
+      <div class="kit-options">
+        <label><input id="replace" type="checkbox" /> Replace mode</label>
+      </div>
+      <div id="replace-field" hidden>
+        <label for="replacement">Replacement ($1 or $&lt;name&gt;)</label>
+        <input id="replacement" autocomplete="off" spellcheck="false" />
+      </div>
+      <p class="kit-help">Up to 500 characters each for pattern and replacement, 20,000 for test text and 200 matches. Runs stop after 1 second.</p>
+      <div class="kit-actions">
+        {['Email','Date','URL slug'].map((name,i) => <button id={'eg'+i} class="kit-btn">{name} example</button>)}
+      </div>
+      <div class="kit-actions"><button id="literal" class="kit-btn primary" disabled>Copy JS literal</button></div>
+    </div>
+    <div class="kit-panel kit-result">
+      <h2>Live matches</h2>
+    <p id="notice" class="kit-status" role="status" aria-live="polite"></p>
+      <p id="count" aria-live="polite"></p>
+      <pre id="highlights"></pre>
+      <div id="preview-box" hidden>
+        <label for="preview">Replacement preview</label>
+        <textarea id="preview" readonly spellcheck="false"></textarea>
+        <button class="kit-btn" id="copy" disabled>Copy replacement</button>
+      </div>
+      <div class="query-table-wrap">
+        <table class="query-table">
+          <thead><tr><th>Index</th><th>Match</th><th>Capture groups</th></tr></thead>
+          <tbody id="matches"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+  <section class="kit-guide">
+    <h2>JavaScript regex cheat sheet</h2>
+    <div class="kit-guide-grid">
+      <p><code>\d</code> digit · <code>\s</code> whitespace · <code>\w</code> word character</p>
+      <p><code>^</code> start · <code>$</code> end · <code>+</code> one or more · <code>*</code> zero or more</p>
+      <p><code>[a-z]</code> lowercase ASCII letter · <code>(...)</code> capture · <code>(?&lt;name&gt;...)</code> named capture</p>
+    </div>
+  </section>
+
+  <section class="kit-guide">
+    <h2>Test a JavaScript pattern</h2>
+    <div class="kit-guide-grid">
+      <div>
+        <h3>1. Enter the expression</h3>
+        <p>Leave off the surrounding slashes. Select flags separately or load an example.</p>
+      </div>
+      <div>
+        <h3>2. Check the matches</h3>
+        <p>Compare highlighted text with starting positions and captured values in the table.</p>
+      </div>
+      <div>
+        <h3>3. Preview a rewrite</h3>
+        <p>Turn on Replace mode and refer to groups by number or name. Copy the result or JavaScript literal.</p>
+      </div>
+    </div>
+  </section>
+</ToolLayout>
+
+<style>
+  .kit-panel { overflow-wrap: anywhere; }
+  .kit-field { min-width: 0; }
+  #highlights { white-space: pre-wrap; margin: 16px 0; line-height: 1.8; }
+  #highlights :global(mark) { background: var(--color-lime); color: #07110d; }
+  .query-table th { color: var(--color-muted); }
+  #matches :global(td) { white-space: pre-wrap; }
+  .query-table { table-layout: fixed; }
+  .query-table th:first-child { width: 25%; }
+</style>
+
+<script>
+  import { copyText } from '../../../utils/tool-browser';
+  const el = (id: string) => document.getElementById(id)!;
+  const input = (id: string) => el(id) as HTMLInputElement;
+  const notice = el('notice');
+  const flags = Array.from(document.querySelectorAll<HTMLInputElement>('input[name=flag]'));
+  const examples = [
+    ['([\\w.+-]+)@([\\w.-]+)','Write to sam@example.org','user@$2'],
+    ['(?<year>\\d{4})-(\\d{2})-(\\d{2})','2026-12-30','$3/$2/$<year>'],
+    ['[a-z0-9]+(?:-[a-z0-9]+)*$','https://example.org/summer-sale','new-slug']
+  ];
+  let worker: Worker | undefined;
+  let timer: number;
+  let literal = '';
+
+  function refresh() {
+    worker?.terminate();
+    clearTimeout(timer);
+    const pattern = input('pattern').value;
+    const text = input('sample').value;
+    const replace = input('replace').checked;
+    const replacement = replace ? input('replacement').value : undefined;
+    el('replace-field').hidden = el('preview-box').hidden = !replace;
+    input('preview').value = '';
+    input('literal').disabled = input('copy').disabled = true;
+    for (const id of ['matches','count','highlights']) el(id).replaceChildren();
+    notice.textContent = pattern ? 'Checking…' : 'Enter a pattern or choose an example.';
+    if (!pattern) return;
+    if (pattern.length > 500 || text.length > 20000 || (replacement?.length ?? 0) > 500) {
+      notice.textContent = 'Shorten the pattern or replacement to 500 characters and test text to 20,000.';
+      return;
+    }
+    timer = window.setTimeout(() => {
+      const job = new Worker(new URL('../../../utils/regex-worker.mjs',import.meta.url), { type: 'module' });
+      worker = job;
+      const finish = () => {
+        clearTimeout(timer);
+        job.terminate();
+      };
+      timer = window.setTimeout(() => {
+        finish();
+        notice.textContent = 'Stopped after 1 second. Simplify the pattern or shorten the text.';
+      },1000);
+      job.onerror = () => {
+        finish();
+        notice.textContent = 'Unable to run the local regex worker.';
+      };
+      job.onmessage = ({data}) => {
+        finish();
+        if (data.error) {
+          notice.textContent = 'Cannot run this pattern. '+data.error;
+          return;
+        }
+        literal = data.literal;
+        input('literal').disabled = false;
+        notice.textContent = data.truncated ? 'Showing the first 200 only. Narrow the pattern for replacement.' : '';
+        el('count').textContent = data.matches.length+(data.truncated ? '+' : '')+' matches';
+        let offset = 0;
+        const highlights = el('highlights');
+        for (const match of data.matches) {
+          highlights.append(text.slice(offset,match.index));
+          const mark = document.createElement('mark');
+          mark.textContent = match.value || '│';
+          highlights.append(mark);
+          offset = match.index+match.value.length;
+          const row = document.createElement('tr');
+          for (const value of [match.index,match.value || '(empty)',match.groups.join('\n') || '—']) {
+            const cell = document.createElement('td');
+            cell.textContent = value;
+            row.append(cell);
+          }
+          el('matches').append(row);
+        }
+        highlights.append(text.slice(offset));
+        if (replace && !data.truncated) {
+          input('preview').value = data.preview;
+          input('copy').disabled = false;
+        }
+      };
+      job.postMessage({pattern,text,replacement,flags:flags.filter(f => f.checked).map(f => f.value).join('')});
+    },150);
+  }
+  examples.forEach(([pattern,text,replacement],i) => el('eg'+i).onclick = () => {
+    input('pattern').value = pattern;
+    input('sample').value = text;
+    input('replacement').value = replacement;
+    flags.forEach(f => f.checked = f.value === 'g');
+    refresh();
+  });
+  el('controls').oninput = refresh;
+  el('literal').onclick = () => copyText(literal,notice);
+  el('copy').onclick = () => copyText(input('preview').value,notice);
+  refresh();
+</script>

@@ -11,6 +11,210 @@ export type ToolGuide = {
 };
 
 export const toolGuides: Record<string, ToolGuide> = {
+  '/tools/text-diff/': {
+    pathname: "/tools/text-diff/",
+    purpose: "Review edits without losing sight of the surrounding lines. The comparison keeps the original wording visible even when you ignore differences in case or spacing.",
+    useCases: [
+      "Review a revised release announcement.",
+      "Compare two configuration exports.",
+      "Spot missing rows in a pasted list."
+    ],
+    example: {
+      title: "Moving a release date",
+      input: "Original\nRelease notes\nShip Friday\n\nChanged\nRelease notes\nShip Monday\nNotify team",
+      output: "--- original\n+++ changed\n@@ -1,2 +1,3 @@\n Release notes\n-Ship Friday\n+Ship Monday\n+Notify team",
+      explanation: "The first line stays. The new day replaces Friday and a reminder follows it."
+    },
+    mistakes: [
+      "Reversing the inputs reverses the meaning of additions and removals.",
+      "Ignoring whitespace can hide changes to indentation in code."
+    ],
+    privacy: "Your drafts and dropped files are read in this tab. The comparison runs without uploading either version.",
+    faqs: [
+      {
+        question: "How is similarity calculated?",
+        answer: "Twice the unchanged line count divided by the total lines across both inputs, rounded to a percentage. Two empty filtered lists score 100%."
+      },
+      {
+        question: "Why does an edit count twice?",
+        answer: "A replacement removes an old line and adds a new one. Highlighted words show what differs within the pair."
+      },
+      {
+        question: "Can I compare larger files?",
+        answer: "Split them at matching section boundaries. Each side accepts up to 1,000 lines and 50,000 characters."
+      }
+    ],
+    related: [
+      {
+        name: "JSON Formatter & Validator",
+        href: "/tools/json-formatter/",
+        note: "Align indentation before comparing records."
+      },
+      {
+        name: "Spreadsheet List Cleaner",
+        href: "/tools/list-cleaner/",
+        note: "Remove repeated entries from a column."
+      },
+      {
+        name: "Regex Tester",
+        href: "/tools/regex-tester/",
+        note: "Check a pattern against a changed line."
+      }
+    ]
+  },
+  '/tools/regex-tester/': {
+    pathname: "/tools/regex-tester/",
+    purpose: "Try a search on a small sample before applying a replacement elsewhere. The match table shows exactly which part of the text each group captured.",
+    useCases: [
+      "Reorder a date in exported text.",
+      "Extract a domain from a sample address.",
+      "Find a slug at the end of a path."
+    ],
+    example: {
+      title: "Reorder a date",
+      input: "Pattern: (?<year>\\d{4})-(\\d{2})-(\\d{2})\nFlags: g\nText: 2026-12-30\nReplacement: $3/$2/$<year>",
+      output: "30/12/2026",
+      explanation: "Group three supplies the day, group two the month and the named group the year. This checks the shape of the date, not its calendar validity."
+    },
+    mistakes: [
+      "Typing / around the pattern searches for literal slashes.",
+      "Leaving global off stops the search after one match."
+    ],
+    privacy: "The browser runs the expression in a local worker. The pattern, sample text and replacement stay in your tab.",
+    faqs: [
+      {
+        question: "What does the vertical bar in the highlight mean?",
+        answer: "It marks a match that consumes no characters. The table labels these matches as empty."
+      },
+      {
+        question: "Where does the index start?",
+        answer: "Index zero is the start of the text. JavaScript measures offsets in UTF-16 code units."
+      },
+      {
+        question: "Why did the preview stop?",
+        answer: "A run stops after one second. More than 200 matches disables replacement so you never copy a partial rewrite."
+      }
+    ],
+    related: [
+      {
+        name: "Text Diff Checker",
+        href: "/tools/text-diff/",
+        note: "Review your replacement against the original."
+      },
+      {
+        name: "URL Encoder",
+        href: "/tools/url-encoder/",
+        note: "Encode a matched path segment."
+      },
+      {
+        name: "Query String Parser",
+        href: "/tools/query-string-parser/",
+        note: "Inspect parameters captured from a URL."
+      }
+    ]
+  },
+  '/tools/password-generator/': {
+    pathname: "/tools/password-generator/",
+    purpose: "Start with the format required by the service. Passwords draw from selected characters, passphrases use a built-in list of 733 words and tokens encode random bytes.",
+    useCases: [
+      "Make different passwords for separate accounts.",
+      "Generate a phrase with a separator you can type easily.",
+      "Create a random value for a local test configuration."
+    ],
+    example: {
+      title: "A four-word sample",
+      input: "Passphrase · 4 words · hyphen · capitalise on · trailing digit off",
+      output: "Fold-Drop-Deer-Muffin",
+      explanation: "Each word was drawn separately. Your result will vary. This public example should never be used as a password."
+    },
+    mistakes: [
+      "Reusing one value across accounts leaves them sharing a secret.",
+      "A downloaded text file exposes the values to anyone who can read it."
+    ],
+    privacy: "The generator uses crypto.getRandomValues in your browser. It never saves, logs or transmits generated values. Clear the results after copying and handle clipboard history and downloads carefully.",
+    faqs: [
+      {
+        question: "What do the bits measure?",
+        answer: "Estimated entropy describes the random choices in one value. Fixed separators and capitalisation add no randomness."
+      },
+      {
+        question: "Can a word appear twice?",
+        answer: "Yes. Each draw uses the full list, including previously selected words."
+      },
+      {
+        question: "Why are hex and Base64URL different lengths?",
+        answer: "Hex uses two characters per byte. Base64URL packs six bits per character and this tool omits padding. The random byte count stays the same."
+      }
+    ],
+    related: [
+      {
+        name: "SHA-256 Generator",
+        href: "/tools/sha-256-generator/",
+        note: "Calculate a digest for a test string."
+      },
+      {
+        name: "UUID Generator",
+        href: "/tools/uuid-generator/",
+        note: "Create identifiers for records."
+      },
+      {
+        name: "JWT Decoder",
+        href: "/tools/jwt-decoder/",
+        note: "Inspect the claims in a sample JWT."
+      }
+    ]
+  },
+  '/tools/utm-builder/': {
+    pathname: "/tools/utm-builder/",
+    purpose: "Give every link in a campaign a consistent source, medium and campaign name. Use term and content to distinguish keywords or placements.",
+    useCases: [
+      "Tag a newsletter landing page.",
+      "Build links for several product pages.",
+      "Check for repeated destinations before publishing."
+    ],
+    example: {
+      title: "Tag a newsletter link",
+      input: "https://example.org/shop?size=m#sale\nSource: Newsletter\nMedium: Email\nCampaign: Winter Sale\nNormalisation on",
+      output: "https://example.org/shop?size=m&utm_source=newsletter&utm_medium=email&utm_campaign=winter_sale#sale",
+      explanation: "The size filter stays first and the sale fragment stays last. The campaign becomes winter_sale."
+    },
+    mistakes: [
+      "Adding tags after a fragment places them outside the query.",
+      "Leaving a shared value empty creates errors for rows that also omit that required field."
+    ],
+    privacy: "The builder edits URL strings locally without visiting the destinations. Campaign tags become visible to recipients when you share a link.",
+    faqs: [
+      {
+        question: "What happens to old tags?",
+        answer: "All utm_ keys are removed before the current values are added, including optional tags you left blank."
+      },
+      {
+        question: "Can two rows share the same link?",
+        answer: "Yes. Later identical results point to the first matching row. Copy all retains duplicates and skips errors."
+      },
+      {
+        question: "Can I keep uppercase values?",
+        answer: "Turn off normalisation before building. URL encoding still applies to spaces and special characters."
+      }
+    ],
+    related: [
+      {
+        name: "URL Parser",
+        href: "/tools/url-parser/",
+        note: "Check your landing page components."
+      },
+      {
+        name: "Query String Parser",
+        href: "/tools/query-string-parser/",
+        note: "Review the tags in a finished link."
+      },
+      {
+        name: "URL Encoder",
+        href: "/tools/url-encoder/",
+        note: "Inspect how special characters are encoded."
+      }
+    ]
+  },
   '/tools/uuid-generator/': {
     pathname: '/tools/uuid-generator/',
     purpose: 'Use this UUID generator when you need random version 4 identifiers for application records, API examples, test data or distributed systems. UUID v4 values are generated from random bytes, so separate systems can create identifiers without coordinating a shared numeric counter.',

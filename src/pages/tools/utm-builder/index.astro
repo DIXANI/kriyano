@@ -1,0 +1,147 @@
+---
+import ToolLayout from '../../../layouts/ToolLayout.astro';
+---
+
+<ToolLayout
+  title="UTM Link Builder"
+  description="Add campaign tags to a landing page or build a batch from URLs, CSV or TSV. Review normalisation changes and duplicate links before export."
+  category="Web"
+>
+  <section class="kit-workspace">
+    <div class="kit-panel" id="controls">
+      <h2>Campaign details</h2>
+      <div class="kit-field">
+        <label for="mode">Mode</label>
+        <select id="mode"><option value="single">Single URL</option><option value="bulk">Bulk URLs or CSV / TSV</option></select>
+      </div>
+      <div id="single" class="kit-field">
+        <label for="url">Page URL</label>
+        <input id="url" type="url" placeholder="https://example.org/shop" autocomplete="off" spellcheck="false" />
+      </div>
+      <div id="bulk" class="kit-field" hidden>
+        <label for="rows">URLs, one per line, or CSV / TSV with header</label>
+        <textarea id="rows" autocomplete="off" spellcheck="false"></textarea>
+        <p class="kit-help">Header: url,source,medium,campaign,term,content. Empty cells use the shared values below.</p>
+      </div>
+      <p class="kit-field-label">Source and medium presets</p>
+      <div class="kit-actions">
+        {['Pinterest','Instagram','Facebook','Newsletter','WhatsApp'].map(name =>
+          <button class="kit-btn" data-preset={name}>{name}</button>)}
+      </div>
+      <div class="kit-fields" style="margin-top:20px">
+        {['Source','Medium','Campaign','Term','Content'].map((name,i) =>
+          <div class="kit-field">
+            <label for={name.toLowerCase()}>{name}{i>2?' (optional)':''}</label>
+            <input id={name.toLowerCase()} autocomplete="off" spellcheck="false" />
+          </div>)}
+      </div>
+      <div class="kit-options">
+        <label><input type="checkbox" checked id="normalize" /> Normalise values to lowercase with underscores</label>
+      </div>
+      <p class="kit-help">New tags replace all existing utm_ parameters. Other query parameters and fragments stay in place.</p>
+      <div class="kit-actions"><button id="build" class="kit-btn primary">Build links</button></div>
+    <p id="notice" class="kit-status" role="status" aria-live="polite"></p>
+    </div>
+    <div class="kit-panel kit-result">
+      <h2>Tagged links</h2>
+      <p id="warnings" role="status" aria-live="polite"></p>
+      <label for="output">Valid URLs</label>
+      <textarea id="output" readonly spellcheck="false"></textarea>
+      <div class="kit-actions">
+        <button id="copy" class="kit-btn" disabled>Copy URL</button>
+        <span id="export" hidden><button id="download" class="kit-btn" disabled>Download CSV</button></span>
+      </div>
+      <div id="report"></div>
+    </div>
+  </section>
+
+  <section class="kit-guide">
+    <h2>Prepare campaign links</h2>
+    <div class="kit-guide-grid">
+      <div>
+        <h3>1. Choose the destination</h3>
+        <p>Enter a full web address or switch to bulk mode and paste a column of links or a table with headers.</p>
+      </div>
+      <div>
+        <h3>2. Set campaign values</h3>
+        <p>Use a preset for source and medium, then name the campaign. Non-empty table cells override shared settings.</p>
+      </div>
+      <div>
+        <h3>3. Review before sharing</h3>
+        <p>Check the final tags and duplicate rows. Copy valid links or export a CSV that includes errors.</p>
+      </div>
+    </div>
+  </section>
+</ToolLayout>
+
+<style>
+  .kit-panel { overflow-wrap: anywhere; }
+  .kit-field { min-width: 0; }
+  #warnings { white-space: pre-wrap; color: #ffdc90; margin-bottom: 16px; }
+  #report :global(p) { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--color-line); }
+</style>
+
+<script>
+  import { copyText, downloadText } from '../../../utils/tool-browser';
+  const el = (id: string) => document.getElementById(id)!;
+  const input = (id: string) => el(id) as HTMLInputElement;
+  const notice = el('notice');
+  import { fields, presets, buildLink, bulkLinks, exportLinks } from '../../../utils/utm.mjs';
+
+  const bulk = () => input('mode').value === 'bulk';
+  function reset() {
+    el('bulk').hidden = el('export').hidden = !bulk();
+    el('single').hidden = bulk();
+    el('copy').textContent = bulk() ? 'Copy all' : 'Copy URL';
+    input('copy').disabled = input('download').disabled = true;
+    el('download').onclick = null;
+    notice.textContent = el('warnings').textContent = input('output').value = '';
+    el('report').replaceChildren();
+  }
+  el('controls').oninput = reset;
+  document.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach(button => {
+    button.onclick = () => {
+      const name = button.dataset.preset as keyof typeof presets;
+      [input('source').value,input('medium').value] = presets[name];
+      reset();
+      notice.textContent = name+' source and medium applied.';
+    };
+  });
+  el('build').onclick = () => {
+    reset();
+    const values = Object.fromEntries(fields.map(name => [name,input(name).value]));
+    const normalize = input('normalize').checked;
+    try {
+      const warnings: string[] = [];
+      if (bulk()) {
+        const rows = bulkLinks(input('rows').value,values,normalize);
+        const links: string[] = [];
+        for (const result of rows) {
+          const prefix = 'Row '+result.row+' · ';
+          const line = document.createElement('p');
+          if ('error' in result) {
+            line.textContent = prefix+result.error;
+          } else {
+            links.push(result.link);
+            if (result.changes.length) warnings.push(prefix+result.changes.join(', '));
+            line.textContent = prefix+(result.duplicate ? 'Duplicate of row '+result.duplicate+' · ' : '')+result.link;
+          }
+          el('report').append(line);
+        }
+        input('output').value = links.join('\n');
+        input('download').disabled = false;
+        el('download').onclick = () => downloadText(exportLinks(rows),'campaign-links.csv');
+        notice.textContent = links.length+' valid links, '+(rows.length-links.length)+' errors. See row details below.';
+      } else {
+        const result = buildLink(input('url').value,values,normalize);
+        input('output').value = result.link;
+        warnings.push(...result.changes);
+        notice.textContent = 'Tagged URL ready.';
+      }
+      if (warnings.length) el('warnings').textContent = 'Normalisation changed these values:\n'+warnings.join('\n');
+      input('copy').disabled = !input('output').value;
+    } catch (error) { notice.textContent = (error as Error).message; }
+  };
+  el('copy').onclick = () => copyText(input('output').value,notice);
+  reset();
+</script>

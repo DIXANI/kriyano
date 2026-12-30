@@ -1,0 +1,166 @@
+---
+import ToolLayout from '../../../layouts/ToolLayout.astro';
+---
+
+<ToolLayout
+  title="Text Diff Checker"
+  description="Compare two texts line by line, highlight changed words and copy a unified diff. Ignore whitespace, case or blank lines during review."
+  category="Text & Data"
+>
+  <section class="kit-workspace">
+    {['Original', 'Changed'].map((side,i) => (
+      <div class="kit-panel">
+        <h2>{side}</h2>
+        <div class="kit-field">
+          <label for={'side'+i}>{side} text or drop a .txt file</label>
+          <textarea id={'side'+i} autocomplete="off" spellcheck="false" rows="10"></textarea>
+        </div>
+        <label for={'file'+i}>Open {side.toLowerCase()} file</label>
+        <input type="file" id={'file'+i} accept=".txt" />
+      </div>
+    ))}
+  </section>
+  <section class="kit-panel" style="margin-top:22px">
+    <p class="kit-help">Limit per side: 50,000 characters and 1,000 lines. Very long edits use whole-line highlighting.</p>
+    <div class="kit-options">
+      <label><input id="space" type="checkbox" /> Ignore whitespace</label>
+      <label><input id="fold" type="checkbox" /> Ignore case</label>
+      <label><input id="blank" type="checkbox" /> Ignore blank lines</label>
+    </div>
+    <div class="kit-actions">
+      <button class="kit-btn primary" id="compare">Compare text</button>
+      <button class="kit-btn" id="swap">Swap</button>
+      <button class="kit-btn" id="example">Load example</button>
+      <button class="kit-btn" id="clear">Clear</button>
+    </div>
+    <p id="notice" class="kit-status" role="status" aria-live="polite"></p>
+    <h2>Line changes</h2>
+    <div class="kit-stats">
+      {['Added','Removed','Unchanged','Similarity'].map(name => <div><strong id={name}>—</strong><span>{name}</span></div>)}
+    </div>
+    <pre id="diff"></pre>
+    <button class="kit-btn" id="copy" disabled>Copy unified diff</button>
+  </section>
+
+  <section class="kit-guide">
+    <h2>Review two versions</h2>
+    <div class="kit-guide-grid">
+      <div>
+        <h3>1. Paste or drop</h3>
+        <p>Put the earlier draft on the left and the revision on the right. Swap reverses the comparison.</p>
+      </div>
+      <div>
+        <h3>2. Choose what counts</h3>
+        <p>Ignore formatting differences if you only want to review wording. Select Compare text to refresh the results.</p>
+      </div>
+      <div>
+        <h3>3. Read the changes</h3>
+        <p>Minus lines belong to the original. Plus lines belong to the revision. Copy the comparison to share as plain text.</p>
+      </div>
+    </div>
+  </section>
+</ToolLayout>
+
+<style>
+  .kit-panel { overflow-wrap: anywhere; }
+  .kit-field { min-width: 0; }
+  .kit-panel .kit-stats { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  @media(max-width:600px) { .kit-panel .kit-stats { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+  #diff { white-space: pre-wrap; margin: 18px 0; line-height: 1.7; color: var(--color-muted); }
+  #diff :global([data-sign="+"]) { background: #153e29; color: #d2ffde; }
+  #diff :global([data-sign="-"]) { background: #512525; color: #ffdfdf; }
+  #diff :global(mark) { background: #ffdf85; color: #171305; }
+</style>
+
+<script>
+  import { copyText } from '../../../utils/tool-browser';
+  const el = (id: string) => document.getElementById(id)!;
+  const input = (id: string) => el(id) as HTMLInputElement;
+  const notice = el('notice');
+  import { compareText } from '../../../utils/text-diff.mjs';
+
+  const sides = ['side0','side1'].map(id => el(id) as HTMLTextAreaElement);
+  const stats = ['Added','Removed','Unchanged','Similarity'];
+  let unified = '';
+
+  function reset(message = '') {
+    notice.textContent = message;
+    el('diff').replaceChildren();
+    stats.forEach(id => el(id).textContent = '—');
+    unified = '';
+    input('copy').disabled = true;
+  }
+
+  function compare() {
+    reset();
+    try {
+      const result = compareText(sides[0].value,sides[1].value,{
+        space: input('space').checked, fold: input('fold').checked, blank: input('blank').checked
+      });
+      [result.added,result.removed,result.unchanged,result.similarity+'%'].forEach((v,i) => el(stats[i]).textContent = String(v));
+      const fragment = document.createDocumentFragment();
+      for (const row of result.rows) {
+        const line = document.createElement('div');
+        line.dataset.sign = row.sign;
+        line.append(row.sign+' ');
+        if (row.words) {
+          for (const word of row.words) {
+            if (!word.highlight) line.append(word.text);
+            else {
+              const mark = document.createElement('mark');
+              mark.textContent = word.text;
+              line.append(mark);
+            }
+          }
+        } else line.append(row.text);
+        fragment.append(line);
+      }
+      el('diff').append(fragment);
+      unified = result.unified;
+      input('copy').disabled = false;
+      notice.textContent = result.added+' added, '+result.removed+' removed. '+result.similarity+'% similar.';
+    } catch (error) { reset((error as Error).message); }
+  }
+
+  sides.forEach((area,i) => {
+    const picker = input('file'+i);
+    const panel = area.closest<HTMLElement>('.kit-panel')!;
+    async function load(file?: File) {
+      picker.value = '';
+      if (!file || !/\.txt$/i.test(file.name)) return reset('Choose a .txt file.');
+      if (file.size > 200000) return reset('File too large. Use up to 50,000 characters.');
+      try {
+        const value = await file.text();
+        if (value.length > 50000 || value.split(/\r\n?|\n/).length > 1000)
+          return reset('File exceeds 50,000 characters or 1,000 lines.');
+        area.value = value;
+        reset('Loaded '+file.name+'.');
+      } catch { reset('Unable to read this file.'); }
+    }
+    picker.onchange = () => load(picker.files?.[0]);
+    panel.ondragover = e => e.preventDefault();
+    panel.ondrop = e => {
+      e.preventDefault();
+      load(e.dataTransfer?.files[0]);
+    };
+    area.oninput = () => reset();
+  });
+  for (const id of ['space','fold','blank']) el(id).onchange = () => reset();
+  el('compare').onclick = compare;
+  el('swap').onclick = () => {
+    [sides[0].value,sides[1].value] = [sides[1].value,sides[0].value];
+    if (sides.every(s => s.value)) compare();
+    else reset();
+  };
+  el('example').onclick = () => {
+    sides[0].value = 'Release notes\nShip Friday';
+    sides[1].value = 'Release notes\nShip Monday\nNotify team';
+    compare();
+  };
+  el('clear').onclick = () => {
+    sides.forEach(area => area.value = '');
+    reset('Cleared.');
+    sides[0].focus();
+  };
+  el('copy').onclick = () => copyText(unified,notice);
+</script>

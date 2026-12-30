@@ -1,0 +1,157 @@
+---
+import ToolLayout from '../../../layouts/ToolLayout.astro';
+---
+
+<ToolLayout
+  title="Password & Secret Generator"
+  description="Generate passwords, multiword passphrases and random tokens locally. Choose the format and see estimated entropy for each value."
+  category="Developer"
+>
+  <section class="kit-workspace">
+    <div class="kit-panel" id="settings">
+      <h2>Generator settings</h2>
+      <div class="kit-field">
+        <label for="mode">Mode</label>
+        <select id="mode"><option value="password">Password</option><option value="phrase">Passphrase</option><option value="token">Secret / token</option></select>
+      </div>
+      <div id="password">
+        <label for="length">Length (8–128 characters)</label>
+        <input type="number" min="8" max="128" id="length" value="20" />
+        <label for="slider">Adjust length</label>
+        <input type="range" min="8" max="128" id="slider" value="20" />
+        <div class="kit-options">
+          {[['lower','Lowercase'],['upper','Uppercase'],['digits','Digits'],['symbols','Symbols'],['exclude','Exclude ambiguous (0O1lI)']].map(([id,name]) =>
+            <label><input type="checkbox" id={id} checked={id!=='exclude'} /> {name}</label>)}
+        </div>
+        <p class="kit-help">Each password includes every selected character set.</p>
+      </div>
+      <div id="phrase" hidden>
+        <label for="count">Words (3–10)</label>
+        <input type="number" min="3" max="10" id="count" value="6" />
+        <label for="separator">Separator</label>
+        <select id="separator">
+          <option value="-">Hyphen</option><option value=" ">Space</option>
+          <option value=".">Dot</option><option value="_">Underscore</option>
+        </select>
+        <div class="kit-options">
+          <label><input id="capitalise" type="checkbox" /> Capitalise words</label>
+          <label><input id="number" type="checkbox" /> Add a trailing digit</label>
+        </div>
+      </div>
+      <div id="token" hidden>
+        <label for="format">Encoding</label>
+        <select id="format"><option value="hex">Hex</option><option value="base64url">Base64URL</option></select>
+        <label for="bytes">Random bytes</label>
+        <select id="bytes"><option>16</option><option selected>32</option><option>64</option></select>
+      </div>
+      <div class="kit-field" style="margin-top:20px">
+        <label for="amount">Batch size (1–50)</label>
+        <input type="number" id="amount" min="1" max="50" value="1" />
+      </div>
+      <p id="entropy" aria-live="polite"></p>
+      <div class="kit-actions"><button class="kit-btn primary" id="generate">Generate</button></div>
+    <p id="notice" class="kit-status" role="status" aria-live="polite"></p>
+    </div>
+    <div class="kit-panel kit-result">
+      <h2>Generated values</h2>
+      <p class="kit-help">Nothing generated is stored, logged or sent anywhere by this tool. Copying or downloading creates a separate copy on your device.</p>
+      <div class="kit-actions">
+        <button class="kit-btn" id="copy" disabled>Copy all</button>
+        <button class="kit-btn" id="download" disabled>Download .txt</button>
+        <button class="kit-btn" id="clear">Clear</button>
+      </div>
+      <div id="values"></div>
+    </div>
+  </section>
+
+  <section class="kit-guide">
+    <h2>Choose a secret for its destination</h2>
+    <div class="kit-guide-grid">
+      <div>
+        <h3>1. Check requirements</h3>
+        <p>Choose a password for character rules, a phrase for words or a token for a specific byte length.</p>
+      </div>
+      <div>
+        <h3>2. Adjust settings</h3>
+        <p>Check that your destination accepts the separator, symbols or token encoding.</p>
+      </div>
+      <div>
+        <h3>3. Generate and save</h3>
+        <p>Generate a batch and copy the value you need. Use a password manager for long-term storage and clear the results here.</p>
+      </div>
+    </div>
+  </section>
+</ToolLayout>
+
+<style>
+  .kit-panel { overflow-wrap: anywhere; }
+  .kit-field { min-width: 0; }
+  #values :global(div) { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--color-line); }
+  #values :global(code) { user-select: all; white-space: pre-wrap; }
+  #slider { accent-color: var(--color-lime); }
+</style>
+
+<script>
+  import { copyText, downloadText } from '../../../utils/tool-browser';
+  const el = (id: string) => document.getElementById(id)!;
+  const input = (id: string) => el(id) as HTMLInputElement;
+  const notice = el('notice');
+  import { generate, settings } from '../../../utils/secrets.mjs';
+
+  function options() {
+    return {
+      mode: input('mode').value, length: input('length').valueAsNumber,
+      lower: input('lower').checked, upper: input('upper').checked,
+      digits: input('digits').checked, symbols: input('symbols').checked,
+      exclude: input('exclude').checked, count: input('count').valueAsNumber,
+      separator: input('separator').value, capitalise: input('capitalise').checked,
+      number: input('number').checked, bytes: Number(input('bytes').value),
+      format: input('format').value
+    };
+  }
+  function clear() {
+    el('values').replaceChildren();
+    input('copy').disabled = input('download').disabled = true;
+    notice.textContent = '';
+  }
+  function update() {
+    clear();
+    const config = options();
+    for (const id of ['password','phrase','token']) el(id).hidden = id !== config.mode;
+    try {
+      el('entropy').textContent = 'Estimated entropy per value: '+settings(config).bits.toFixed(1)+' bits';
+    } catch (error) {
+      el('entropy').textContent = '';
+      notice.textContent = (error as Error).message;
+    }
+  }
+  input('slider').oninput = () => input('length').value = input('slider').value;
+  input('length').oninput = () => input('slider').value = input('length').value;
+  el('settings').oninput = update;
+  el('generate').onclick = () => {
+    clear();
+    try {
+      const batch = generate(options(),input('amount').valueAsNumber);
+      batch.forEach((value,i) => {
+        const row = document.createElement('div');
+        const code = document.createElement('code');
+        code.textContent = value;
+        const button = document.createElement('button');
+        button.className = 'kit-btn';
+        button.textContent = 'Copy';
+        button.setAttribute('aria-label','Copy value '+(i+1));
+        button.onclick = () => copyText(value,notice);
+        row.append(code,button);
+        el('values').append(row);
+      });
+      input('copy').disabled = input('download').disabled = false;
+      notice.textContent = 'Generated '+batch.length+(batch.length === 1 ? ' value.' : ' values.');
+    } catch (error) { notice.textContent = (error as Error).message; }
+  };
+  const all = () => Array.from(el('values').querySelectorAll('code'),c => c.textContent).join('\n');
+  el('copy').onclick = () => copyText(all(),notice);
+  el('download').onclick = () => downloadText(all(),'generated.txt');
+  el('clear').onclick = clear;
+  window.addEventListener('pagehide',clear);
+  update();
+</script>
